@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -13,5 +14,5 @@
     "esModuleInterop": true,
     "types": ["node"]
   },
-  "include": ["server", "tests", "shared.ts"]
+  "include": ["server", "tests", "shared.ts", "index.ts"]
 }

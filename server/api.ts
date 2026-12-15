@@ -27,7 +27,7 @@ function profile(db: Store, id: string) {
   return { ...account, gps }
 }
 const jsonBody = z.record(z.string(), z.unknown())
-export function api(db: Store) {
+export function api(db: Store, origins: string[] = []) {
   const router = express.Router()
   router.get('/openapi.json', (_, res) => res.json(contract))
   router.use(express.json({ limit: '512kb' }))
@@ -39,6 +39,14 @@ export function api(db: Store) {
     const token = hash(req.headers.cookie?.match(/(?:^|; )shivar_sid=([^;]+)/)?.[1] || '')
     const session = db.one('SELECT * FROM sessions WHERE token=? AND expires>?', token, Date.now())
     const write = m !== 'GET'
+    // Browsers send cookies to a cross-site API only with SameSite=None, which requires Secure.
+    const cookieOptions = {
+      httpOnly: true,
+      path: '/',
+      ...(origins.length
+        ? { sameSite: 'none' as const, secure: true }
+        : { sameSite: 'strict' as const, secure: req.secure }),
+    }
     const audit = (action: string, target: string, gp = '', reason = '') =>
       db.run(
         'INSERT INTO audit(actor,action,target,village,reason,at,requestId) VALUES(?,?,?,?,?,?,?)',
@@ -81,7 +89,9 @@ export function api(db: Store) {
       if (write) {
         check(['POST', 'PATCH'].includes(m) && req.is('application/json'), 'BAD_REQUEST', undefined, 400)
         check(
-          !req.headers.origin || new URL(req.headers.origin).host === req.headers.host,
+          !req.headers.origin ||
+            origins.includes(req.headers.origin) ||
+            new URL(req.headers.origin).host === req.headers.host,
           'FORBIDDEN',
           undefined,
           403,
@@ -162,13 +172,13 @@ export function api(db: Store) {
           db.run('DELETE FROM sessions WHERE token=? OR expires<=?', token, Date.now())
           db.run('INSERT INTO sessions VALUES(?,?,?,?)', hash(sid), user.id, csrf, Date.now() + 900000)
         })
-        res.cookie(cookie, sid, { sameSite: 'strict', httpOnly: true, secure: req.secure, path: '/' })
+        res.cookie(cookie, sid, cookieOptions)
         return send({ user, csrf })
       }
       if (path === '/demo/reset' && m === 'POST') {
         check(req.get('X-Shivar-Demo') === 'reset' && b.confirm === true, 'FORBIDDEN', undefined, 403)
         db.transaction(() => db.reset())
-        res.clearCookie(cookie)
+        res.clearCookie(cookie, cookieOptions)
         return send({ reset: true })
       }
       check(session, 'SIGNED_OUT', undefined, 401)
@@ -182,7 +192,7 @@ export function api(db: Store) {
       if (path === '/auth/logout' && m === 'POST') {
         db.run('DELETE FROM sessions WHERE token=?', token)
         db.run('DELETE FROM consents WHERE actor=?', user.id)
-        res.clearCookie(cookie)
+        res.clearCookie(cookie, cookieOptions)
         return res.sendStatus(204)
       }
       const version = (r: Row) =>
