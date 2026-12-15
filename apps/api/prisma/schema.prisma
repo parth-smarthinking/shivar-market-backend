@@ -1,0 +1,303 @@
+// Shivar data model. Quantities are stored as integer hundredths of a kilogram
+// ("cKg": 1 q = 100 kg = 10000 cKg). Money is stored as integer paise.
+// No binary floating point is used for money or quantities (BRD DB-03).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Village {
+  code     String  @id
+  nameEn   String
+  nameMr   String
+  taluka   String
+  district String
+  active   Boolean @default(true)
+  eligibleFarmers Int?
+  markets  VillageMarket[]
+}
+
+model Market {
+  code     String  @id
+  nameEn   String
+  nameMr   String
+  district String
+  active   Boolean @default(true)
+  villages VillageMarket[]
+  feed     Feed?
+}
+
+model VillageMarket {
+  villageCode String
+  marketCode  String
+  isBenchmark Boolean @default(false)
+  village     Village @relation(fields: [villageCode], references: [code])
+  market      Market  @relation(fields: [marketCode], references: [code])
+  @@id([villageCode, marketCode])
+}
+
+model Product {
+  code    String  @id // e.g. ON, ONB, TO, MZ
+  crop    String  // ON / TO / MZ (crop family)
+  cropEn  String
+  cropMr  String
+  variety String
+  grade   String
+  color   String
+  active  Boolean @default(true)
+  @@unique([crop, variety, grade])
+}
+
+model User {
+  id          String   @id @default(uuid())
+  code        String   @unique // demo alias: F01, B01 ...
+  nameEn      String
+  nameMr      String
+  phoneMasked String
+  phoneLookup String   @unique
+  locale      String   @default("mr-IN")
+  color       String   @default("#5FE08F")
+  state       String   @default("active")
+  createdAt   DateTime @default(now())
+  memberships Membership[]
+  sessions    Session[]
+}
+
+model Membership {
+  id          String  @id @default(uuid())
+  userId      String
+  villageCode String  // "*" for project-wide admin
+  role        String  // farmer | buyer | gp | admin
+  state       String  @default("active") // active | pending | revoked
+  reason      String?
+  version     Int     @default(1)
+  user        User    @relation(fields: [userId], references: [id])
+  @@unique([userId, villageCode, role])
+}
+
+model Challenge {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  csrf      String
+  userId    String
+  role      String
+  village   String
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id])
+}
+
+model Feed {
+  marketCode String   @id
+  status     String   // fresh | delayed | unavailable | closed
+  checkedAt  DateTime
+  version    Int      @default(1)
+  market     Market   @relation(fields: [marketCode], references: [code])
+}
+
+model ImportBatch {
+  id         String   @id
+  marketCode String
+  checksum   String   @unique
+  state      String   // validated | published | rejected
+  accepted   Int
+  rejected   Int
+  receivedAt DateTime @default(now())
+  rows       String   // JSON payload kept for replay (restricted in pilot)
+  rejectedRows RejectedRow[]
+}
+
+model RejectedRow {
+  id      String      @id @default(uuid())
+  batchId String
+  rowNo   Int
+  reason  String
+  raw     String
+  batch   ImportBatch @relation(fields: [batchId], references: [id])
+}
+
+model PriceObservation {
+  id          String   @id @default(uuid())
+  marketCode  String
+  productCode String
+  tradeDate   String   // YYYY-MM-DD
+  minPaise    Int?
+  modalPaise  Int?
+  maxPaise    Int?
+  status      String   @default("ok") // ok | closed | missing
+  sourceRef   String?
+  batchId     String?
+  revision    Int      @default(1)
+  current     Boolean  @default(true)
+  fetchedAt   DateTime
+  @@index([productCode, marketCode, tradeDate])
+}
+
+model Listing {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  farmerId    String
+  actorId     String
+  villageCode String
+  productCode String
+  day         String
+  totalCkg    Int
+  openCkg     Int
+  inputUnit   String   @default("q")
+  askPaise    Int?
+  notes       String   @default("")
+  status      String   @default("open") // open | withdrawn | sold | hidden
+  reason      String?
+  hidden      Boolean  @default(false)
+  expiresAt   DateTime
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  offers      Offer[]
+  @@index([villageCode, productCode, day, status])
+}
+
+model DemandRequest {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  buyerId     String
+  villageCode String
+  productCode String
+  day         String
+  totalCkg    Int
+  openCkg     Int
+  inputUnit   String   @default("q")
+  targetPaise Int?
+  status      String   @default("open") // open | closed | filled
+  expiresAt   DateTime
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  offers      Offer[]
+  @@index([villageCode, productCode, day, status])
+}
+
+model Offer {
+  id         String   @id @default(uuid())
+  code       String   @unique
+  listingId  String
+  requestId  String
+  buyerId    String
+  qtyCkg     Int
+  ratePaise  Int
+  pickup     String   // farm_pickup | delivered
+  expiresAt  DateTime
+  status     String   @default("quoted") // quoted | declined | withdrawn | used | superseded | expired | invalidated
+  replacesId String?
+  version    Int      @default(1)
+  createdAt  DateTime @default(now())
+  listing    Listing       @relation(fields: [listingId], references: [id])
+  request    DemandRequest @relation(fields: [requestId], references: [id])
+  sale       Sale?
+  @@index([listingId, status])
+}
+
+model Sale {
+  id         String   @id @default(uuid())
+  code       String   @unique
+  offerId    String   @unique
+  farmerId   String
+  qtyCkg     Int
+  ratePaise  Int
+  grossPaise Int
+  soldAt     DateTime
+  benchmarkPaise Int?
+  reversal   Reversal?
+  offer      Offer    @relation(fields: [offerId], references: [id])
+}
+
+model Reversal {
+  saleId     String   @id
+  reviewerId String
+  reason     String
+  reversedAt DateTime
+  sale       Sale     @relation(fields: [saleId], references: [id])
+}
+
+model Review {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  villageCode String
+  kind        String    // buyer_application | flag | correction
+  targetId    String
+  actorId     String
+  reason      String
+  detail      String    @default("")
+  state       String    @default("pending") // pending | approved | rejected
+  decidedBy   String?
+  decision    String?
+  decidedAt   DateTime?
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+}
+
+model Consent {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  ownerId     String
+  actorId     String
+  villageCode String
+  purpose     String
+  expiresAt   DateTime
+  usedAt      DateTime?
+}
+
+model IdempotencyKey {
+  actorId  String
+  route    String
+  key      String
+  hash     String
+  status   Int
+  body     String
+  createdAt DateTime @default(now())
+  @@id([actorId, route, key])
+}
+
+model AuditEvent {
+  seq         Int      @id @default(autoincrement())
+  actor       String
+  action      String
+  target      String
+  villageCode String?
+  reason      String?
+  at          DateTime @default(now())
+  requestId   String?
+  @@index([villageCode, at])
+}
+
+model Export {
+  id          String   @id @default(uuid())
+  actorId     String
+  villageCode String
+  format      String
+  filters     String
+  rowCount    Int
+  content     String
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+}
+
+model Counter {
+  name  String @id
+  value Int
+}

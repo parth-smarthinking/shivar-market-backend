@@ -1,0 +1,21 @@
+{
+  "name": "shivar-platform",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Shivar village market board (BRD A-09b): Next.js frontend + NestJS API + Prisma",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "setup": "npm install && node -e \"require('fs').existsSync('apps/api/.env')||require('fs').copyFileSync('apps/api/.env.example','apps/api/.env')\" && npm --prefix apps/api install && npm --prefix apps/web install && npm run db:setup",
+    "db:setup": "cd apps/api && npx prisma migrate deploy && npx prisma db seed",
+    "db:reset": "cd apps/api && npx prisma migrate reset --force",
+    "dev": "concurrently -k -n api,web -c green,yellow \"npm --prefix apps/api run start:dev\" \"npm --prefix apps/web run dev\"",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
+    "start": "concurrently -k -n api,web -c green,yellow \"npm --prefix apps/api run start:prod\" \"npm --prefix apps/web run start\"",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
