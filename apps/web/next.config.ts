@@ -3,11 +3,18 @@ import type { NextConfig } from 'next';
 
 const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
 
+// Screens live at /#markets, /#balance … as in the design. Older /markets style links still land on the right one.
+const SCREENS = ['markets', 'balance', 'sign-in', 'sell', 'my-lots', 'buy', 'offers', 'gp', 'admin', 'account'];
+
 const nextConfig: NextConfig = {
+  devIndicators: false,
   turbopack: { root: path.join(__dirname, '..', '..') },
   // The NestJS API sits behind the same origin so the session cookie stays HttpOnly and SameSite.
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API}/api/:path*` }];
+  },
+  async redirects() {
+    return SCREENS.map((s) => ({ source: `/${s}`, destination: `/#${s}`, permanent: false }));
   },
   async headers() {
     return [{ source: '/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'same-origin' }] }];

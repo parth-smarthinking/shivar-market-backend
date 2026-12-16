@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { Me, Public, SESSION_COOKIE, type Principal } from '../common/auth.js';
-import { ApiError, NOW, audit, parse, sha, token } from '../common/core.js';
+import { ApiError, IDENTITIES, NOW, audit, parse, sha, token } from '../common/core.js';
 import { PrismaService } from '../common/prisma.service.js';
 
 const OTP = () => process.env.DEMO_OTP ?? '123456';
@@ -19,11 +19,11 @@ export class AuthController {
   @ApiOperation({ summary: 'Demo-only: list the fictional test identities shown on S03' })
   async identities() {
     const users = await this.prisma.db.user.findMany({
-      where: { code: { in: ['F01', 'B01', 'B02', 'O01', 'A01'] } },
+      where: { code: { in: [...IDENTITIES] } },
       include: { memberships: true },
       orderBy: { code: 'asc' },
     });
-    const order = ['F01', 'B01', 'B02', 'O01', 'A01'];
+    const order: string[] = [...IDENTITIES];
     return {
       data: users
         .sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code))
@@ -55,7 +55,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Verify the code and issue a session cookie plus CSRF token' })
   async verify(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const { challengeId, code, acceptTerms } = parse(
-      z.object({ challengeId: z.string().uuid(), code: z.string().min(4).max(8), acceptTerms: z.literal(true) }),
+      z.object({ challengeId: z.string().uuid(), code: z.string().min(4).max(8), acceptTerms: z.boolean() }),
       body,
     );
     const db = this.prisma.db;
@@ -66,11 +66,12 @@ export class AuthController {
       await db.challenge.update({ where: { id: c.id }, data: { attempts: { increment: 1 } } });
       throw new ApiError(401, 'WRONG_CODE', { attemptsLeft: Math.max(0, 4 - c.attempts) });
     }
+    if (!acceptTerms) throw new ApiError(422, 'TERMS_REQUIRED', { field: 'acceptTerms' });
     await db.challenge.update({ where: { id: c.id }, data: { usedAt: new Date() } });
     const user = await db.user.findUniqueOrThrow({ where: { id: c.userId }, include: { memberships: true } });
     const grant = user.memberships
       .filter((m) => m.state === 'active')
-      .sort((a, b) => (a.villageCode === 'PIM' ? -1 : b.villageCode === 'PIM' ? 1 : a.villageCode.localeCompare(b.villageCode)))[0];
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0]; // oldest grant = home role and village
     if (!grant) throw new ApiError(403, 'APPROVAL_PENDING');
     const raw = token();
     const csrf = token();
@@ -78,7 +79,7 @@ export class AuthController {
     await db.session.create({
       data: { tokenHash: sha(raw), csrf, userId: user.id, role: grant.role, village, expiresAt: new Date(Date.now() + SESSION_MIN * 60000) },
     });
-    await audit(db, user.code, 'session.start', user.code, village);
+    await audit(db, user.code, 'session.start', user.code, village, null, `Signed in as ${grant.role}`);
     res.cookie(SESSION_COOKIE, raw, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: SESSION_MIN * 60000 });
     return { data: await this.profile(user.id, grant.role, village, csrf) };
   }
@@ -107,11 +108,21 @@ export class AuthController {
     return { data: await this.profile(p.userId, nr, nv, s.csrf) };
   }
 
+  @Patch('me/consents')
+  @ApiOperation({ summary: 'Give or withdraw the privacy notice and assisted-use consents' })
+  async consents(@Me() p: Principal, @Body() body: unknown) {
+    const b = parse(z.object({ purpose: z.enum(['notice', 'assist']), granted: z.boolean() }), body);
+    await this.prisma.db.user.update({ where: { id: p.userId }, data: b.purpose === 'notice' ? { privacyNotice: b.granted } : { allowAssist: b.granted } });
+    await audit(this.prisma.db, p.code, 'consent.change', b.purpose, p.village, null, `Consent ${b.purpose} ${b.granted ? 'granted' : 'withdrawn'}`);
+    return { data: b };
+  }
+
   @Post('auth/logout')
   @HttpCode(204)
   async logout(@Me() p: Principal, @Res({ passthrough: true }) res: Response) {
     await this.prisma.db.session.update({ where: { id: p.sessionId }, data: { revokedAt: new Date() } });
-    await audit(this.prisma.db, p.code, 'session.end', p.code, p.village);
+    await this.prisma.db.consent.updateMany({ where: { actorId: p.userId, usedAt: null }, data: { usedAt: new Date() } });
+    await audit(this.prisma.db, p.code, 'session.end', p.code, p.village, null, 'Signed out');
     res.clearCookie(SESSION_COOKIE, { path: '/' });
   }
 

@@ -1,25 +1,30 @@
-# Shivar · शिवार
+# Village markets · गावचा बाजार
 
-A village market dashboard and portal for Pimpali and Dorlewadi (BRD A-09b). Farmers check APMC prices and list harvests, buyers send private quotes, the Gram Panchayat runs reports and exports, and admins manage feeds, roles and the audit trail. Marathi first, with English one tap away.
-
-This is the production-style version of the single-file demo. It follows the BRD stack:
+A bilingual village market dashboard and portal for Maharashtra (BRD A-09b). Farmers check APMC prices and list harvests, buyers send private quotes, the Gram Panchayat runs reports and exports, and admins manage feeds, roles and the audit trail. Marathi first, with English one tap away.
 
 | Layer | Technology |
 | --- | --- |
-| Web | Next.js 16 (App Router), React 19, TypeScript, CSS variables, three.js via React Three Fiber |
+| Web | Next.js 16 (App Router) hosting the approved "Village markets" design |
 | API | NestJS 12, OpenAPI/Swagger, zod validation, cookie sessions with CSRF, idempotency keys, If-Match versions |
 | Database | Prisma 7 with SQLite for local use (one file, no install). Postgres is a provider swap (see below) |
 
-All data is fictional. The demo clock is fixed at **15 Dec 2026, 10:00 IST** so the BRD numbers always reproduce.
+## The design
 
-![Markets in Marathi](docs/screenshots/markets-marathi.png)
+`apps/web/src/market/portal.js` and `apps/web/src/app/globals.css` are the approved design's own markup, copy, styles and interactions. Keep them that way: change where the data comes from, not how the screens look. Every record on screen is read from `GET /api/v1/portal/state` and `GET /api/v1/portal/prices`, and every action posts to the API.
+
+## Demo data
+
+30 real villages in 22 districts, 27 real APMC markets and 23 crops, in `apps/api/src/common/catalogue.ts`; activity is generated in `apps/api/src/common/seed.ts` and is identical after every reset. **Rates are simulated** around levels reported for early December 2026. People, buyers, quantities, offers and registration counts are fictional. The demo clock is fixed at 15 Dec 2026, 10:00 IST.
+
+## Handoff
+
+`CLAUDE.md` holds the current state, the owner's design rules, known traps and next tasks. Claude Code reads it automatically when opened in this folder.
 
 ## Run it
 
 Needs Node.js 22.12 or newer (tested on Node 26, macOS, Chrome).
 
 ```sh
-cd ~/Documents/shivar-platform
 npm run setup     # installs both apps, creates apps/api/dev.db, applies migrations, seeds demo data
 npm run dev       # API on http://127.0.0.1:4000, web on http://localhost:3000
 ```
@@ -34,33 +39,21 @@ npm start
 npm run smoke     # in another terminal: runs the BRD demo script (T01–T10) against the API, then resets
 ```
 
-Other commands: `npm run db:reset` wipes and reseeds the database. The **Reset demo** button in the sidebar does the same from the browser.
+Other commands: `npm run db:reset` wipes and reseeds the database. The **Reset demo** button in the top bar does the same from the browser.
 
 ## Demo logins
 
-Go to **Sign in**, pick an identity, press **Fill demo code** (or type `123456`), tick the terms box.
+Go to **Sign in**, pick an identity, type `123456` and tick the terms box.
 
 | Code | Who | Role | Try this |
 | --- | --- | --- | --- |
-| F01 | Sunita Pawar | Farmer, Pimpali | List 12 q red onion → L09. Balance goes 18 → 30 q against 42 q. Then Offers → Compare → Record sale 5 q = ₹11,500 |
-| B01 | Shree Ganesh Traders | Buyer | Buy → L09 → Send quote ₹2,300/q, 12 q, farm pickup, 16:00 against R01 |
+| F01 | Sunita Pawar | Farmer, Pimpali | List 12 q red onion. Balance goes 18 → 30 q against 42 q. Then Offers → Compare → Record sale 5 q = ₹11,500 |
+| B01 | Shree Ganesh Traders | Buyer | Buy → the new onion lot → Send quote ₹2,300/q, 12 q, farm pickup, 16:00 against R01 |
 | B02 | Baramati Fresh Co. | Buyer | Cannot see B01's quote. R02 stays 18 q |
-| O01 | Rahul Kadam | GP operator, Pimpali | GP desk: KPIs, CSV/JSON export, approve buyer, hide flagged lot, reverse a sale, assist a farmer |
-| A01 | Meera Joshi | Project admin | Admin: delay/restore feeds, import sample file (1 row quarantined), replay (no duplicate), publish, grant/revoke roles, audit |
+| O01 | Rahul Kadam | GP operator, Pimpali | GP desk: KPIs, CSV/JSON export, approve buyer, hide flagged lot, assist a farmer |
+| A01 | Meera Joshi | Project admin | Admin: delay/restore feeds, import a bad row (quarantined), replay (no duplicate), grant roles, audit |
 
 The BRD §22 starting board: Pimpali onion 18 q supply vs 42 q demand, tomato 20/20, maize 30/22. Dorlewadi onion 25/20, tomato 14/18, maize 16/25.
-
-## What's interactive and 3D
-
-- **Living field (Markets):** a low-poly 3D shivar with 500 crop stalks swaying in the wind, the selected crop (onion, tomato or maize) floating above it, and a camera that follows your pointer. At night it turns into moonlight and fireflies.
-- **3D balance scale (Balance):** a wooden scale with demand sacks (blue) and supply sacks (green, 5 q each). The beam tilts on a spring toward the heavier side. Publish a lot and click "Watch the sacks drop": new sacks fall from the sky and bounce. Drag to rotate.
-- **Tilt sticker cards:** every card leans toward your pointer with a moving glare.
-- **Flip price cards:** click a market card to flip it and see the source, trade date, last-checked time and 7/30-day band.
-- **Flip identity cards** on sign-in, popping OTP boxes, rolling counters, self-drawing trend lines.
-- **Celebrations:** a spinning 3D gold ₹ coin and a grain burst when a sale is recorded; a grain burst when a lot is published.
-- Kept from the demo: neo-brutal sticker look, price ticker, spinning DEMO badge, rotating sun, persisted dark/light theme, fireflies, Marathi with Devanagari digits.
-
-Everything respects `prefers-reduced-motion` and falls back to a 2D SVG scale when WebGL is not available.
 
 ## Business rules implemented on the server
 
@@ -76,7 +69,7 @@ Everything respects `prefers-reduced-motion` and falls back to a 2D SVG scale wh
 
 ## Offline
 
-Use the **Online/Offline** button in the top bar. Public prices and balances come from the saved copy with a warning. Listing produce while offline saves a private pending draft that doesn't touch the totals. Under **Account**, choose Personal device to keep drafts for 48 h (shared devices keep them in memory only), then reconnect and **Sync and publish** (same retry key, so no duplicates) or **Discard**.
+The **Online/Offline** button simulates a lost connection. Listing produce while offline saves a private pending draft on this device that does not touch the village totals. Go back online and use **Account → Review & sync** to publish it once.
 
 ## Project layout
 
@@ -84,11 +77,10 @@ Use the **Online/Offline** button in the top bar. Public prices and balances com
 apps/api      NestJS API
   prisma/     schema.prisma, migrations, seed.ts
   src/common  auth guard, idempotency, balance, units/money, seed fixtures
-  src/modules public (prices, summary), auth, trade (listings, requests, offers, compare, sales), staff (GP, admin)
+  src/modules public (prices, summary), auth, portal (web read models), trade (listings, requests, offers, compare, sales), staff (GP, admin)
 apps/web      Next.js app
-  src/app     one folder per screen: markets, balance, sign-in, sell, my-lots, buy, offers, gp, admin, account
-  src/components  Shell, ui (tilt cards, modal, counters), TrendChart, three/FieldScene, three/Scale3D, Fx
-  src/lib     API client, app store, Marathi dictionary, formatting
+  src/app     page, layout and the design's stylesheet
+  src/market  portal.js (screens), motion.js (3D tilt), shell.ts (page frame), api.js (API client)
 scripts/smoke.mjs  end-to-end BRD demo check
 ```
 
@@ -102,4 +94,4 @@ The web app proxies `/api/*` to the API (see `apps/web/next.config.ts`, `API_URL
 
 ## Not in this build
 
-Real SMS OTP, photo upload and scanning, Redis/BullMQ jobs, S3 storage, a real APMC feed, and hosting are outside the demo stage (BRD §21–23). The earlier Vite/Express version is untouched at `~/Documents/agreculte_dashboard`.
+Real SMS OTP, photo upload and scanning, Redis/BullMQ jobs, S3 storage, a real APMC feed, and hosting are outside the demo stage (BRD §21–23).

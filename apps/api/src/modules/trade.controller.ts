@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { Me, Roles, type Principal } from '../common/auth.js';
 import { balance } from '../common/balance.js';
 import {
-  ApiError, NOW, TODAY, audit, endOfDay, grossPaise, hasContact, inr, istTime, kgStr, nextCode, notFound,
-  parse, qStr, reqId, toCkg, toIst, toPaise,
+  ApiError, MARKETS, homeMarket, NOW, PRODUCTS, TODAY, audit, endOfDay, grossPaise, hasContact, inr, istTime, kgStr, nextCode, notFound,
+  parse, plainKg, plainQ, plainRs, qStr, reqId, toCkg, toIst, toPaise,
 } from '../common/core.js';
 import { idempotent } from '../common/idempotency.js';
 import { PrismaService, type Tx } from '../common/prisma.service.js';
@@ -49,6 +49,17 @@ async function invalidateExcess(tx: Tx, where: { listingId?: string; requestId?:
 export class TradeController {
   constructor(private prisma: PrismaService) {}
 
+  /** Villages where this person holds an active grant for their current role. */
+  private async villages(p: Principal) {
+    const rows = await this.prisma.db.membership.findMany({ where: { userId: p.userId, role: p.role, state: 'active' } });
+    return rows.map((m) => m.villageCode);
+  }
+  private async granted(p: Principal, village?: string) {
+    const v = village ?? p.village;
+    if (!(await this.villages(p)).includes(v)) throw new ApiError(403, 'OTHER_GP');
+    return v;
+  }
+
   /* ---------------- listings (S04, S05, S06) ---------------- */
   @Post('listings')
   @Roles('farmer', 'gp')
@@ -56,12 +67,13 @@ export class TradeController {
   async createListing(@Me() p: Principal, @Body() body: unknown, @Headers('idempotency-key') key?: string) {
     const b = parse(
       z.object({
-        product: z.enum(['ON', 'ONB', 'TO', 'MZ']), day: dayRe, quantity: z.union([z.string(), z.number()]),
+        product: z.enum(PRODUCTS), day: dayRe, quantity: z.union([z.string(), z.number()]),
         unit: z.enum(['q', 'kg']), ask: z.union([z.string(), z.number()]).nullish(), notes: z.string().max(250).default(''),
-        expiresAt: z.string().nullish(), consent: z.string().optional(),
+        expiresAt: z.string().nullish(), consent: z.string().optional(), village: z.string().optional(),
       }),
       body,
     );
+    const village = await this.granted(p, b.village);
     const totalCkg = toCkg(b.quantity, b.unit);
     if (totalCkg > 500 * 10000) throw new ApiError(422, 'QUANTITY_ABOVE_LIMIT', { field: 'quantity', maxQ: '500' });
     const askPaise = b.ask === null || b.ask === undefined || b.ask === '' ? null : toPaise(b.ask, 'ask');
@@ -76,16 +88,16 @@ export class TradeController {
         const c = b.consent ? await tx.consent.findUnique({ where: { code: b.consent } }) : null;
         if (!c || c.actorId !== p.userId || c.villageCode !== p.village || c.usedAt || c.expiresAt <= NOW())
           throw new ApiError(403, 'CONSENT_REQUIRED');
-        await tx.consent.update({ where: { id: c.id }, data: { usedAt: new Date() } });
         farmerId = c.ownerId;
       }
       const code = await nextCode(tx, 'listing', 'L');
       const l = await tx.listing.create({
-        data: { code, farmerId, actorId: p.userId, villageCode: p.village, productCode: b.product, day: b.day, totalCkg, openCkg: totalCkg,
+        data: { code, farmerId, actorId: p.userId, villageCode: village, productCode: b.product, day: b.day, totalCkg, openCkg: totalCkg,
           inputUnit: b.unit, askPaise, notes: b.notes, expiresAt: exp },
       });
-      await audit(tx, p.code, p.role === 'gp' ? 'listing.assisted' : 'listing.publish', code, p.village);
-      const bal = await balance(tx, p.village, b.product, b.day);
+      const helped = farmerId === p.userId ? '' : ` (assisted by ${p.code} for ${(await tx.user.findUniqueOrThrow({ where: { id: farmerId } })).code})`;
+      await audit(tx, p.code, p.role === 'gp' ? 'listing.assisted' : 'listing.publish', code, village, null, `Published ${code}: ${plainKg(totalCkg)} kg ${b.product} in ${village}${helped}`);
+      const bal = await balance(tx, village, b.product, b.day);
       return { data: listingView(l), balance: { supplyQ: qStr(bal.supplyCkg), demandQ: qStr(bal.demandCkg), gapQ: qStr(bal.gapCkg) }, meta: { requestId: reqId() } };
     });
   }
@@ -115,7 +127,7 @@ export class TradeController {
       return { data, meta: { requestId: reqId(), asOf: toIst(NOW()) } };
     }
     const rows = await db.listing.findMany({
-      where: { villageCode: p.village, status: 'open', hidden: false, expiresAt: { gt: NOW() }, openCkg: { gt: 0 }, ...(product ? { productCode: product } : {}) },
+      where: { villageCode: { in: await this.villages(p) }, status: 'open', hidden: false, expiresAt: { gt: NOW() }, openCkg: { gt: 0 }, ...(product ? { productCode: product } : {}) },
       orderBy: { code: 'asc' },
     });
     const mine = await db.offer.findMany({ where: { buyerId: p.userId, listingId: { in: rows.map((r) => r.id) } } });
@@ -146,14 +158,14 @@ export class TradeController {
         if (!b.reason?.trim()) throw new ApiError(422, 'REASON_REQUIRED', { field: 'reason' });
         next = await tx.listing.update({ where: { id: l.id }, data: { status: 'withdrawn', reason: b.reason, version: { increment: 1 } } });
         await invalidateExcess(tx, { listingId: l.id }, -1, p.code);
-        await audit(tx, p.code, 'listing.withdraw', code, l.villageCode, b.reason);
+        await audit(tx, p.code, 'listing.withdraw', code, l.villageCode, b.reason, `Withdrew ${code}: ${b.reason}`);
       } else {
         const total = toCkg(b.quantity, b.unit);
         const sold = l.totalCkg - l.openCkg;
         if (total <= sold) throw new ApiError(409, 'BELOW_SOLD', { soldQ: qStr(sold) });
         next = await tx.listing.update({ where: { id: l.id }, data: { totalCkg: total, openCkg: total - sold, version: { increment: 1 } } });
         await invalidateExcess(tx, { listingId: l.id }, total - sold, p.code);
-        await audit(tx, p.code, 'listing.resize', code, l.villageCode);
+        await audit(tx, p.code, 'listing.resize', code, l.villageCode, null, `Edited ${code}: total ${plainKg(total)} kg`);
       }
       return { data: listingView(next) };
     });
@@ -164,10 +176,11 @@ export class TradeController {
   @Roles('buyer')
   async createRequest(@Me() p: Principal, @Body() body: unknown, @Headers('idempotency-key') key?: string) {
     const b = parse(
-      z.object({ product: z.enum(['ON', 'ONB', 'TO', 'MZ']), day: dayRe, quantity: z.union([z.string(), z.number()]), unit: z.enum(['q', 'kg']),
-        target: z.union([z.string(), z.number()]).nullish(), expiresAt: z.string().nullish() }),
+      z.object({ product: z.enum(PRODUCTS), day: dayRe, quantity: z.union([z.string(), z.number()]), unit: z.enum(['q', 'kg']),
+        target: z.union([z.string(), z.number()]).nullish(), expiresAt: z.string().nullish(), village: z.string().optional() }),
       body,
     );
+    const village = await this.granted(p, b.village);
     const totalCkg = toCkg(b.quantity, b.unit);
     const targetPaise = b.target === null || b.target === undefined || b.target === '' ? null : toPaise(b.target, 'target');
     if (b.day < TODAY()) throw new ApiError(422, 'PAST_DAY', { field: 'day' });
@@ -176,9 +189,9 @@ export class TradeController {
     return idempotent(this.prisma, p.userId, 'POST /requests', key, b, async (tx) => {
       const code = await nextCode(tx, 'request', 'R');
       const r = await tx.demandRequest.create({
-        data: { code, buyerId: p.userId, villageCode: p.village, productCode: b.product, day: b.day, totalCkg, openCkg: totalCkg, inputUnit: b.unit, targetPaise, expiresAt: exp },
+        data: { code, buyerId: p.userId, villageCode: village, productCode: b.product, day: b.day, totalCkg, openCkg: totalCkg, inputUnit: b.unit, targetPaise, expiresAt: exp },
       });
-      await audit(tx, p.code, 'request.create', code, p.village);
+      await audit(tx, p.code, 'request.create', code, village, null, `Posted demand ${code}`);
       return { data: requestView(r), meta: { requestId: reqId() } };
     });
   }
@@ -186,7 +199,7 @@ export class TradeController {
   @Get('requests')
   @Roles('buyer')
   async requests(@Me() p: Principal) {
-    const rows = await this.prisma.db.demandRequest.findMany({ where: { buyerId: p.userId, villageCode: p.village }, orderBy: { code: 'asc' } });
+    const rows = await this.prisma.db.demandRequest.findMany({ where: { buyerId: p.userId }, orderBy: { code: 'asc' } });
     return { data: rows.map(requestView), meta: { requestId: reqId() } };
   }
 
@@ -201,7 +214,7 @@ export class TradeController {
       if (r.status !== 'open') throw new ApiError(409, 'NOT_OPEN');
       const next = await tx.demandRequest.update({ where: { id: r.id }, data: { status: 'closed', version: { increment: 1 } } });
       await invalidateExcess(tx, { requestId: r.id }, -1, p.code);
-      await audit(tx, p.code, 'request.close', code, r.villageCode);
+      await audit(tx, p.code, 'request.close', code, r.villageCode, null, `Closed request ${code}`);
       return { data: requestView(next) };
     });
   }
@@ -218,10 +231,11 @@ export class TradeController {
     );
     const qty = toCkg(b.quantity, b.unit);
     const rate = toPaise(b.rate);
+    const villages = await this.villages(p);
     return idempotent(this.prisma, p.userId, 'POST /offers', key, b, async (tx) => {
       const l = await tx.listing.findUnique({ where: { code: b.listingId } });
       const r = await tx.demandRequest.findUnique({ where: { code: b.requestId } });
-      if (!l || l.villageCode !== p.village || l.hidden) throw notFound();
+      if (!l || !villages.includes(l.villageCode) || l.hidden) throw notFound();
       if (!r || r.buyerId !== p.userId) throw notFound();
       const now = NOW();
       if (l.status !== 'open' || l.expiresAt <= now) throw new ApiError(409, 'LOT_UNAVAILABLE');
@@ -234,11 +248,11 @@ export class TradeController {
       if (exp > l.expiresAt || exp > r.expiresAt) throw new ApiError(422, 'EXPIRY_AFTER_RECORDS', { field: 'expiresAt' });
       const prior = await tx.offer.findFirst({ where: { listingId: l.id, buyerId: p.userId, status: 'quoted' } });
       if (prior) await tx.offer.update({ where: { id: prior.id }, data: { status: 'superseded', version: { increment: 1 } } });
-      const code = await nextCode(tx, 'offer', 'O');
+      const code = await nextCode(tx, 'offer', 'Q');
       const o = await tx.offer.create({
         data: { code, listingId: l.id, requestId: r.id, buyerId: p.userId, qtyCkg: qty, ratePaise: rate, pickup: b.pickup, expiresAt: exp, replacesId: prior?.id },
       });
-      await audit(tx, p.code, 'offer.quote', code, l.villageCode);
+      await audit(tx, p.code, 'offer.quote', code, l.villageCode, null, `Quote ${code} on ${l.code} linked to ${r.code}: ${plainQ(qty)} q at ₹${plainRs(rate)}`);
       return { data: { id: code, state: 'quoted', version: 1, replaces: prior?.code ?? null, expiresAt: toIst(o.expiresAt) }, meta: { requestId: reqId() } };
     });
   }
@@ -273,7 +287,7 @@ export class TradeController {
       if ((action === 'decline') !== (p.role === 'farmer')) throw new ApiError(403, 'ROLE_NOT_ALLOWED');
       if (offerState(o) !== 'quoted') throw new ApiError(409, 'OFFER_NOT_OPEN', { state: offerState(o) });
       await tx.offer.update({ where: { id: o.id }, data: { status: action === 'decline' ? 'declined' : 'withdrawn', version: { increment: 1 } } });
-      await audit(tx, p.code, `offer.${action}`, code, o.listing.villageCode);
+      await audit(tx, p.code, `offer.${action}`, code, o.listing.villageCode, null, `${action === 'decline' ? 'Declined' : 'Withdrew'} quote ${code}`);
       return { data: { id: code, state: action === 'decline' ? 'declined' : 'withdrawn' } };
     });
   }
@@ -291,15 +305,17 @@ export class TradeController {
     const o = await db.offer.findUnique({ where: { code: b.offerId }, include: { listing: true } });
     if (!o || o.listing.farmerId !== p.userId) throw notFound();
     const today = TODAY();
-    const refs = await db.priceObservation.findMany({
-      where: { productCode: o.listing.productCode, tradeDate: today, current: true, status: 'ok', marketCode: { in: ['BAR', 'PUN'] } },
-    });
+    const all = await db.priceObservation.findMany({ where: { productCode: o.listing.productCode, tradeDate: today, current: true, status: 'ok' } });
+    all.sort((x, y) => y.modalPaise! - x.modalPaise! || MARKETS.indexOf(x.marketCode as 'BAR') - MARKETS.indexOf(y.marketCode as 'BAR'));
+    // The home market (the village's own APMC, else the lowest rate) against the best-paying other market
+    const home = all.find((r) => r.marketCode === homeMarket(o.listing.villageCode)) ?? all[all.length - 1];
+    const refs = home ? [home, ...all.filter((r) => r !== home).slice(0, 1)] : [];
     const markets = await db.market.findMany();
     const options = [
       ...refs.map((r) => ({ key: r.marketCode, kind: 'reference', labelEn: markets.find((m) => m.code === r.marketCode)?.nameEn ?? r.marketCode,
         labelMr: markets.find((m) => m.code === r.marketCode)?.nameMr ?? r.marketCode, ratePaise: r.modalPaise!, pickup: 'delivered' })),
       { key: 'quote', kind: 'quote', labelEn: `Quote ${o.code}`, labelMr: `दर ${o.code}`, ratePaise: o.ratePaise, pickup: o.pickup },
-    ].sort((a, b2) => (a.key === 'quote' ? 1 : b2.key === 'quote' ? -1 : a.key.localeCompare(b2.key)));
+    ].sort((a, b2) => (a.key === 'quote' ? 1 : b2.key === 'quote' ? -1 : 0));
     const rows = options.map((op) => {
       const raw = b.costs[op.key];
       const cost = raw === null || raw === undefined || raw === '' ? null : (() => { try { return raw === 0 || raw === '0' ? 0 : toPaise(raw, `costs.${op.key}`); } catch { return Number(String(raw)) === 0 ? 0 : (() => { throw new ApiError(422, 'INVALID_COST', { field: `costs.${op.key}` }); })(); } })();
@@ -346,11 +362,11 @@ export class TradeController {
       await tx.offer.update({ where: { id: o.id }, data: { status: 'used', version: { increment: 1 } } });
       await invalidateExcess(tx, { listingId: l.id }, l.openCkg - qty, p.code);
       await invalidateExcess(tx, { requestId: r.id }, r.openCkg - qty, p.code);
-      const bench = await tx.priceObservation.findFirst({ where: { productCode: l.productCode, tradeDate: l.day, marketCode: 'BAR', status: 'ok', current: true } });
+      const bench = await tx.priceObservation.findFirst({ where: { productCode: l.productCode, tradeDate: l.day, marketCode: homeMarket(l.villageCode), status: 'ok', current: true } });
       const code = await nextCode(tx, 'sale', 'S');
       const gross = grossPaise(qty, rate);
       await tx.sale.create({ data: { code, offerId: o.id, farmerId: p.userId, qtyCkg: qty, ratePaise: rate, grossPaise: gross, soldAt: NOW(), benchmarkPaise: bench?.modalPaise ?? null } });
-      await audit(tx, p.code, 'sale.record', code, l.villageCode);
+      await audit(tx, p.code, 'sale.record', code, l.villageCode, null, `Sale ${code} confirmed on ${o.code}: ${plainQ(qty)} q at ₹${plainRs(rate)} (farmer-reported)`);
       const bal = await balance(tx, l.villageCode, l.productCode, l.day);
       return {
         data: { id: code, offer: o.code, qtyQ: qStr(qty), rate: inr(rate), gross: inr(gross), soldAt: toIst(NOW()), farmerReported: true,

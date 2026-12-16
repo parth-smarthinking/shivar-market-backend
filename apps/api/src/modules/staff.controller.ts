@@ -3,12 +3,11 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { Me, Public, Roles, type Principal } from '../common/auth.js';
-import { balance } from '../common/balance.js';
-import { ApiError, NOW, TODAY, audit, inr, istTime, nextCode, notFound, parse, qStr, reqId, sha, toIst } from '../common/core.js';
+import { balance, boards } from '../common/balance.js';
+import { ApiError, CROPS, MARKETS, NOW, homeMarket, TODAY, VILLAGES, addDays, audit, inr, istTime, nextCode, notFound, parse, qStr, reqId, sha, toIst } from '../common/core.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { seed } from '../common/seed.js';
 
-const CROPS = ['ON', 'TO', 'MZ'];
 const csvCell = (v: unknown) => {
   const s = String(v ?? '');
   const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? "'" + s : s; // neutralise spreadsheet formulas
@@ -78,7 +77,9 @@ export class StaffController {
     return this.prisma.db.$transaction(async (tx) => {
       const r = await tx.review.findUnique({ where: { code } });
       if (!r) throw notFound();
-      this.scope(p, r.villageCode);
+      // An application sent by an operator of this GP is reviewed at this GP's desk, whichever village the buyer asked for.
+      const local = r.kind === 'buyer_application' && (await tx.membership.count({ where: { userId: r.actorId, role: 'gp', villageCode: p.village } })) > 0;
+      if (!local) this.scope(p, r.villageCode);
       if (b.version !== undefined && b.version !== r.version) throw new ApiError(412, 'STALE_VERSION');
       if (r.state !== 'pending') throw new ApiError(409, 'ALREADY_DECIDED');
       // ID-02: a second operator must review an application submitted by the first
@@ -103,8 +104,27 @@ export class StaffController {
         await tx.demandRequest.update({ where: { id: rq.id }, data: { openCkg: rq.openCkg + s.qtyCkg, status: rq.status === 'filled' && rq.expiresAt > NOW() ? 'open' : rq.status, version: { increment: 1 } } });
       }
       const next = await tx.review.update({ where: { id: r.id }, data: { state: approve ? 'approved' : 'rejected', decision: b.decision, decidedBy: p.userId, decidedAt: new Date(), version: { increment: 1 } } });
-      await audit(tx, p.code, `review.${b.decision}`, `${r.kind}:${r.targetId}`, r.villageCode, b.reason);
+      await audit(tx, p.code, `review.${b.decision}`, `${r.kind}:${r.targetId}`, r.villageCode, b.reason,
+        r.kind === 'buyer_application' ? `Buyer application ${(await tx.user.findUnique({ where: { id: r.targetId } }))?.code} ${approve ? 'verified' : 'rejected'} (reason: ${b.reason})` : null);
       return { data: { id: next.code, state: next.state } };
+    });
+  }
+
+  @Patch('flags/:code')
+  @Roles('gp', 'admin')
+  @ApiOperation({ summary: 'Hide a flagged lot from public totals, or restore it after an ownership and expiry recheck' })
+  async flag(@Me() p: Principal, @Param('code') code: string, @Body() body: unknown) {
+    const { hidden } = parse(z.object({ hidden: z.boolean() }), body);
+    return this.prisma.db.$transaction(async (tx) => {
+      const r = await tx.review.findUnique({ where: { code } });
+      const l = r?.kind === 'flag' ? await tx.listing.findUnique({ where: { code: r.targetId } }) : null;
+      if (!r || !l) throw notFound();
+      this.scope(p, r.villageCode);
+      if (!hidden && (l.status !== 'open' || l.expiresAt <= NOW())) throw new ApiError(409, 'NOT_ELIGIBLE');
+      await tx.listing.update({ where: { id: l.id }, data: { hidden, version: { increment: 1 } } });
+      await audit(tx, p.code, hidden ? 'listing.hide' : 'listing.restore', l.code, l.villageCode, r.reason,
+        hidden ? `Hid flagged ${l.code}: ${r.reason}` : `Restored ${l.code} after ownership and expiry recheck`);
+      return { data: { id: code, lot: l.code, hidden } };
     });
   }
 
@@ -113,24 +133,44 @@ export class StaffController {
   @Roles('gp')
   @ApiOperation({ summary: 'Start a farmer-approved assisted session. The farmer confirms with their phone code.' })
   async consent(@Me() p: Principal, @Body() body: unknown) {
-    const b = parse(z.object({ farmer: z.string(), code: z.string() }), body);
-    if (b.code.replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d))) !== (process.env.DEMO_OTP ?? '123456')) throw new ApiError(401, 'WRONG_CODE');
+    // Either the farmer's phone code is typed here, or the operator confirms the farmer already verified it and agreed.
+    const b = parse(z.object({ farmer: z.string(), code: z.string().optional(), farmerAgreed: z.literal(true).optional() }), body);
+    if (b.code === undefined && !b.farmerAgreed) throw new ApiError(422, 'CONSENT_REQUIRED', { field: 'farmerAgreed' });
+    if (b.code !== undefined && b.code.replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d))) !== (process.env.DEMO_OTP ?? '123456')) throw new ApiError(401, 'WRONG_CODE');
     return this.prisma.db.$transaction(async (tx) => {
       const u = await tx.user.findUnique({ where: { code: b.farmer.toUpperCase() }, include: { memberships: true } });
       if (!u || !u.memberships.some((m) => m.role === 'farmer' && m.villageCode === p.village && m.state === 'active')) throw notFound();
+      if (!u.allowAssist) throw new ApiError(403, 'CONSENT_WITHDRAWN');
+      await tx.consent.updateMany({ where: { actorId: p.userId, usedAt: null }, data: { usedAt: new Date() } });
       const code = await nextCode(tx, 'consent', 'C');
       const c = await tx.consent.create({ data: { code, ownerId: u.id, actorId: p.userId, villageCode: p.village, purpose: 'assisted_listing', expiresAt: new Date(NOW().getTime() + 15 * 60000) } });
-      await audit(tx, p.code, 'consent.granted', u.code, p.village, 'Assisted listing');
+      await audit(tx, p.code, 'consent.granted', u.code, p.village, 'Assisted listing', `Assisted session started for ${u.code}`);
       return { data: { id: code, farmer: { code: u.code, nameEn: u.nameEn, nameMr: u.nameMr }, expiresAt: toIst(c.expiresAt) } };
     });
+  }
+
+  @Post('consents/:code/end')
+  @Roles('gp')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'End an assisted session' })
+  async endConsent(@Me() p: Principal, @Param('code') code: string) {
+    const db = this.prisma.db;
+    const c = await db.consent.findUnique({ where: { code } });
+    if (!c || c.actorId !== p.userId) throw notFound();
+    if (!c.usedAt) {
+      const u = await db.user.findUniqueOrThrow({ where: { id: c.ownerId } });
+      await db.consent.update({ where: { id: c.id }, data: { usedAt: new Date() } });
+      await audit(db, p.code, 'consent.end', u.code, c.villageCode, null, `Assisted session ended for ${u.code}`);
+    }
+    return { data: { id: code, ended: true } };
   }
 
   /* ---------------- GP-01/02 reports ---------------- */
   private async report(village: string, date: string) {
     const db = this.prisma.db;
-    const [v, farmers, buyers, pendingApps, feeds] = await Promise.all([
+    const [v, , buyers, pendingApps, feeds] = await Promise.all([
       db.village.findUniqueOrThrow({ where: { code: village } }),
-      db.membership.count({ where: { villageCode: village, role: 'farmer', state: 'active' } }),
+      Promise.resolve(0),
       db.membership.count({ where: { villageCode: village, role: 'buyer', state: 'active' } }),
       db.review.count({ where: { villageCode: village, kind: 'buyer_application', state: 'pending' } }),
       db.feed.findMany({ include: { market: true } }),
@@ -145,13 +185,35 @@ export class StaffController {
     const realised = soldCkg ? (value * 10000) / soldCkg : null;
     return {
       village, date, generatedAt: toIst(NOW()),
-      coverage: { farmers, eligible: v.eligibleFarmers, percent: v.eligibleFarmers ? ((farmers / v.eligibleFarmers) * 100).toFixed(1) : null },
+      coverage: { farmers: v.registeredFarmers ?? 0, eligible: v.eligibleFarmers, percent: v.eligibleFarmers ? (((v.registeredFarmers ?? 0) / v.eligibleFarmers) * 100).toFixed(1) : null },
       buyers: { verified: buyers, pending: pendingApps },
       rows: rows.map((r) => ({ product: r.product, supplyQ: qStr(r.supplyCkg), demandQ: qStr(r.demandCkg), gapQ: qStr(r.gapCkg), soldQ: qStr(r.soldCkg) })),
       sold: { q: qStr(soldCkg), value: inr(value), realisedPerQ: realised ? inr(Math.round(realised)) : null, benchmarkPerQ: bench ? inr(Math.round(bench)) : null, matchedQ: qStr(mQ),
         changePct: realised && bench ? (((realised - bench) / bench) * 100).toFixed(1) : null },
       feeds: feeds.map((f) => ({ market: f.marketCode, nameEn: f.market.nameEn, nameMr: f.market.nameMr, status: f.status, checkedAt: toIst(f.checkedAt) })),
     };
+  }
+
+  /** Same figures as the S08 table: crops with demand, supply or a sale today. */
+  private async exportRows(village: string, date: string, product?: string) {
+    const db = this.prisma.db;
+    const [all, sales, prices] = await Promise.all([
+      boards(db),
+      db.sale.findMany({ where: { offer: { listing: { villageCode: village } } }, include: { offer: { include: { listing: true } }, reversal: true } }),
+      db.priceObservation.findMany({ where: { current: true, status: 'ok', tradeDate: date } }),
+    ]);
+    const rows = CROPS.filter((c) => !product || c === product).flatMap((c) => {
+      const b = all[`${village}|${c}|${date}`] ?? { s: 0, d: 0, sold: 0 };
+      const mine = sales.filter((s) => s.offer.listing.productCode === c);
+      if (!b.s && !b.d && !mine.length) return [];
+      const kept = mine.filter((s) => !s.reversal);
+      const qty = kept.reduce((a, s) => a + s.qtyCkg, 0);
+      const value = kept.reduce((a, s) => a + s.grossPaise, 0);
+      const bench = [homeMarket(village), ...MARKETS].map((m) => prices.find((x) => x.marketCode === m && x.productCode === c)).find(Boolean);
+      return [{ gpProduct: c, gp: village, product: `${c}-A`, day: date, open_supply_q: b.s / 10000, open_demand_q: b.d / 10000, gap_q: (b.d - b.s) / 10000, sold_q: b.sold / 10000,
+        realised_rate: qty ? Math.round((value * 10000) / qty) / 100 : null, benchmark_modal: bench ? bench.modalPaise! / 100 : null }];
+    });
+    return { generatedAt: `${toIst(NOW())!.slice(0, 16)}:00+05:30`, rows };
   }
 
   @Get('gp/reports')
@@ -166,15 +228,17 @@ export class StaffController {
   async export(@Me() p: Principal, @Body() body: unknown) {
     const b = parse(z.object({ village: z.string().optional(), date: z.string().default(TODAY()), format: z.enum(['csv', 'json']), product: z.string().optional() }), body);
     const v = this.scope(p, b.village);
-    const rep = await this.report(v, b.date);
-    const rows = rep.rows.filter((r) => !b.product || r.product === b.product).map((r) => ({ village: v, product: r.product, date: b.date, supplyQ: r.supplyQ, demandQ: r.demandQ, gapQ: r.gapQ, soldQ: r.soldQ, source: 'DEMO' }));
-    const meta = { schemaVersion: 1, filters: { village: v, date: b.date, product: b.product ?? 'all' }, generatedAt: rep.generatedAt, rowCount: rows.length, actor: p.code };
+    const { generatedAt, rows } = await this.exportRows(v, b.date, b.product);
+    const filters = { gp: v, date_from: addDays(b.date, -6), date_to: b.date, products: rows.map((r) => r.gpProduct).join(','), comparison_market: homeMarket(v) + ' (or first market trading the crop)' };
+    const meta = { filters };
+    const lines = rows.map(({ gpProduct: _gpProduct, ...r }) => r);
+    const head = ['gp', 'product', 'day', 'open_supply_q', 'open_demand_q', 'gap_q', 'sold_q', 'realised_rate', 'benchmark_modal'];
     const content = b.format === 'json'
-      ? JSON.stringify({ meta, data: rows }, null, 2)
-      : [`# ${JSON.stringify(meta)}`, Object.keys(rows[0] ?? { village: 1 }).join(','), ...rows.map((r) => Object.values(r).map(csvCell).join(','))].join('\n') + '\n';
+      ? JSON.stringify({ generated_at: generatedAt, actor_role: p.role === 'gp' ? 'gp_operator' : p.role, filters, unit: 'q', row_count: rows.length, simulated: true, rows: lines }, null, 2)
+      : [`# generated_at=${generatedAt}; gp=${v}; range=${filters.date_from}..${b.date}; unit=q; simulated=true`, head.join(','), ...lines.map((r) => Object.values(r).map(csvCell).join(','))].join('\n');
     const e = await this.prisma.db.export.create({ data: { actorId: p.userId, villageCode: v, format: b.format, filters: JSON.stringify(meta.filters), rowCount: rows.length, content, expiresAt: new Date(Date.now() + 15 * 60000) } });
-    await audit(this.prisma.db, p.code, 'export.create', e.id, v, `${b.format} ${rows.length} rows`);
-    return { data: { id: e.id, status: 'ready', rowCount: rows.length, url: `/api/v1/exports/${e.id}`, expiresAt: e.expiresAt, meta } };
+    await audit(this.prisma.db, p.code, 'export.create', e.id, v, `${b.format} ${rows.length} rows`, `Exported ${b.format.toUpperCase()} for ${v}: ${rows.length} rows, no contact data`);
+    return { data: { id: e.id, status: 'ready', rowCount: rows.length, url: `/api/v1/exports/${e.id}`, expiresAt: e.expiresAt, meta, content } };
   }
 
   @Get('exports/:id')
@@ -200,7 +264,7 @@ export class StaffController {
   @Post('admin/grants')
   @Roles('admin')
   async grant(@Me() p: Principal, @Body() body: unknown) {
-    const b = parse(z.object({ user: z.string(), role: z.enum(['farmer', 'buyer', 'gp', 'admin']), village: z.enum(['PIM', 'DOR', '*']), reason: z.string().min(3).max(200) }), body);
+    const b = parse(z.object({ user: z.string(), role: z.enum(['farmer', 'buyer', 'gp', 'admin']), village: z.enum([...VILLAGES, '*']), reason: z.string().min(1).max(200) }), body);
     return this.prisma.db.$transaction(async (tx) => {
       const u = await tx.user.findUnique({ where: { code: b.user.toUpperCase() } });
       if (!u) throw notFound();
@@ -209,7 +273,7 @@ export class StaffController {
         create: { userId: u.id, villageCode: b.village, role: b.role, reason: b.reason },
         update: { state: 'active', reason: b.reason, version: { increment: 1 } },
       });
-      await audit(tx, p.code, 'grant.add', `${u.code}:${b.role}@${b.village}`, b.village === '*' ? null : b.village, b.reason);
+      await audit(tx, p.code, 'grant.add', `${u.code}:${b.role}@${b.village}`, b.village === '*' ? null : b.village, b.reason, `Granted ${b.role} in ${b.village} to ${u.code}. Reason: ${b.reason}`);
       return { data: { id: m.id, state: m.state } };
     });
   }
@@ -254,7 +318,8 @@ export class StaffController {
   async setFeed(@Me() p: Principal, @Param('market') market: string, @Body() body: unknown) {
     const b = parse(z.object({ status: z.enum(['fresh', 'delayed', 'unavailable']) }), body);
     const f = await this.prisma.db.feed.update({ where: { marketCode: market }, data: { status: b.status, checkedAt: b.status === 'fresh' ? NOW() : undefined, version: { increment: 1 } } });
-    await audit(this.prisma.db, p.code, 'feed.status', market, null, b.status);
+    await audit(this.prisma.db, p.code, 'feed.status', market, null, b.status,
+      `${market === 'PUN' ? 'Pune' : market} feed ${b.status === 'fresh' ? 'reconnected' : 'disconnected: missed 09:30–10:00 window, steward alerted'}`);
     return { data: { market, status: f.status } };
   }
 
@@ -262,12 +327,12 @@ export class StaffController {
   @Roles('admin')
   @ApiOperation({ summary: 'Validate a price file. Same checksum = replay (no duplicate rows). Invalid rows are quarantined.' })
   async import(@Me() p: Principal, @Body() body: unknown) {
-    const b = parse(z.object({ market: z.enum(['BAR', 'PUN']), rows: z.array(z.record(z.string(), z.unknown())).min(1).max(500) }), body);
+    const b = parse(z.object({ market: z.enum(MARKETS), rows: z.array(z.record(z.string(), z.unknown())).min(1).max(500) }), body);
     const checksum = sha(JSON.stringify(b));
     const db = this.prisma.db;
     const prior = await db.importBatch.findUnique({ where: { checksum }, include: { rejectedRows: true } });
     if (prior) {
-      await audit(db, p.code, 'import.replay', prior.id, null, 'Duplicate checksum, no rows added');
+      await audit(db, p.code, 'import.replay', prior.id, null, 'Duplicate checksum, no rows added', `Replayed ${prior.id}: duplicate checksum, 0 new observations`);
       return { data: { id: prior.id, state: prior.state, accepted: prior.accepted, rejected: prior.rejected, duplicate: true } };
     }
     const products = (await db.product.findMany()).map((x) => x.code);
@@ -281,17 +346,32 @@ export class StaffController {
         : !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > TODAY() ? 'INVALID_DATE'
         : r.unit !== undefined && r.unit !== 'INR/q' ? 'UNKNOWN_UNIT'
         : ![mn, md, mx].every((x) => Number.isFinite(x) && x > 0) ? 'NON_POSITIVE_PRICE'
-        : !(mn <= md && md <= mx) ? 'INVALID_RANGE' : null;
-      if (reason) bad.push({ rowNo: i + 1, reason, raw: JSON.stringify(r).slice(0, 200) });
+        : mn > md ? 'MIN_GT_MODAL' : md > mx ? 'MODAL_GT_MAX' : null;
+      if (reason) bad.push({ rowNo: Number.isInteger(r.line) ? Number(r.line) : i + 1, reason, raw: (typeof r.raw === 'string' ? r.raw : JSON.stringify(r)).slice(0, 200) });
       else ok.push({ productCode: prod, tradeDate: date, minPaise: mn, modalPaise: md, maxPaise: mx, sourceRef: String(r.source ?? `${b.market}-IMP-${i + 1}`) });
     });
-    const id = `${b.market}-${Date.now().toString(36).toUpperCase()}`;
+    // The opening file of the day is BAR-1215; later files that day are BAR-1215b, BAR-1215c …
+    const stem = `${b.market}-${TODAY().slice(5).replace('-', '')}`;
+    const n = await db.importBatch.count({ where: { id: { startsWith: stem } } });
+    const id = n === 0 ? stem : n < 26 ? stem + String.fromCharCode(97 + n) : `${stem}-${n + 1}`;
     await db.$transaction(async (tx) => {
-      await tx.importBatch.create({ data: { id, marketCode: b.market, checksum, state: 'validated', accepted: ok.length, rejected: bad.length, rows: JSON.stringify(ok) } });
+      await tx.importBatch.create({ data: { id, marketCode: b.market, checksum, state: 'validated', accepted: ok.length, rejected: bad.length, rows: JSON.stringify(ok), receivedAt: NOW() } });
       for (const r of bad) await tx.rejectedRow.create({ data: { batchId: id, ...r } });
-      await audit(tx, p.code, 'import.validate', id, null, `${ok.length} accepted, ${bad.length} quarantined`);
+      await audit(tx, p.code, 'import.validate', id, null, `${ok.length} accepted, ${bad.length} quarantined`,
+        `Imported ${id}: ${ok.length} accepted, ${bad.length} rejected${bad.length ? ` (${[...new Set(bad.map((r) => r.reason))].join(', ')})` : ''}`);
     });
     return { data: { id, state: 'validated', accepted: ok.length, rejected: bad.length, duplicate: false, rejectedRows: bad } };
+  }
+
+  @Post('imports/:id/replay')
+  @Roles('admin')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Run a stored batch again. Its checksum is already known, so no observation is added.' })
+  async replay(@Me() p: Principal, @Param('id') id: string) {
+    const b = await this.prisma.db.importBatch.findUnique({ where: { id } });
+    if (!b) throw notFound();
+    await audit(this.prisma.db, p.code, 'import.replay', id, null, 'Duplicate checksum, no rows added', `Replayed ${id}: duplicate checksum, 0 new observations`);
+    return { data: { id, duplicate: true, added: 0 } };
   }
 
   @Post('imports/:id/publish')

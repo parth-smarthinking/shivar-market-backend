@@ -1,0 +1,173 @@
+/**
+ * Demo catalogue for Maharashtra. Villages, talukas, districts, APMC markets and crops are real.
+ * Rates are simulated around levels reported for early December 2026. People, quantities, offers and
+ * registration counts are fictional.
+ */
+type Village = { code: string; en: string; mr: string; taluka: string; district: string; home: string; crops: string; eligible: number; registered: number };
+const v = (code: string, en: string, mr: string, taluka: string, district: string, home: string, crops: string, eligible: number, registered: number): Village =>
+  ({ code, en, mr, taluka, district, home, crops, eligible, registered });
+
+/** crops = what the village is seeded with, main crop first */
+export const VILLAGE_ROWS: Village[] = [
+  v('PIM', 'Pimpali', 'पिंपळी', 'Baramati', 'Pune', 'BAR', 'JG GR TR', 412, 146),
+  v('DOR', 'Dorlewadi', 'डोर्लेवाडी', 'Baramati', 'Pune', 'BAR', 'JG GR', 538, 188),
+  v('KAT', 'Katewadi', 'काटेवाडी', 'Baramati', 'Pune', 'BAR', 'JG GR BN', 620, 274),
+  v('MAL', 'Malegaon Bk', 'माळेगाव बु.', 'Baramati', 'Pune', 'BAR', 'JG BN', 890, 341),
+  v('SUP', 'Supe', 'सुपे', 'Baramati', 'Pune', 'BAR', 'BJ TR', 474, 163),
+  v('MOR', 'Morgaon', 'मोरगाव', 'Baramati', 'Pune', 'BAR', 'BJ JW', 455, 139),
+  v('NAR', 'Narayangaon', 'नारायणगाव', 'Junnar', 'Pune', 'PUN', 'TO GR ON PT', 1120, 486),
+  v('HIW', 'Hiware Bazar', 'हिवरे बाजार', 'Ahilyanagar', 'Ahilyanagar', 'AHM', 'ON BJ JW CP TR', 236, 198),
+  v('RAL', 'Ralegan Siddhi', 'राळेगण सिद्धी', 'Parner', 'Ahilyanagar', 'AHM', 'ON BJ JW TR', 468, 312),
+  v('VIN', 'Vinchur', 'विंचूर', 'Niphad', 'Nashik', 'LSL', 'ON GR MZ SB', 1340, 602),
+  v('MOH', 'Mohadi', 'मोहाडी', 'Dindori', 'Nashik', 'NSK', 'GR TO ON', 980, 571),
+  v('TAN', 'Tandalwadi', 'तांदलवाडी', 'Raver', 'Jalgaon', 'JLG', 'BN CT MZ CP', 610, 327),
+  v('BRP', 'Baripada', 'बारीपाडा', 'Sakri', 'Dhule', 'DHL', 'PD BJ ON', 142, 96),
+  v('BHI', 'Bhilar', 'भिलार', 'Mahabaleshwar', 'Satara', 'SAT', 'ST PT WH GN', 520, 294),
+  v('SAV', 'Savlaj', 'सावळज', 'Tasgaon', 'Sangli', 'SNG', 'GR PG TM JW', 1065, 448),
+  v('NRS', 'Narsobawadi', 'नृसिंहवाडी', 'Shirol', 'Kolhapur', 'KOP', 'JG SB TM GC', 780, 355),
+  v('AJN', 'Ajanale', 'अजनाळे', 'Sangole', 'Solapur', 'SOL', 'PG JW BJ', 690, 383),
+  v('PAT', 'Patoda', 'पाटोदा', 'Chhatrapati Sambhajinagar', 'Chhatrapati Sambhajinagar', 'CSN', 'CT MZ TR GN', 385, 241),
+  v('KAD', 'Kadwanchi', 'कडवंची', 'Jalna', 'Jalna', 'JLN', 'GR MS CT SB', 560, 392),
+  v('KUR', 'Kurunda', 'कुरुंदा', 'Basmat', 'Hingoli', 'HNG', 'TM SB CP BN', 1210, 418),
+  v('BOR', 'Borsuri', 'बोरसुरी', 'Nilanga', 'Latur', 'LTR', 'TR SB CP JW', 505, 257),
+  v('SHI', 'Shirpur Jain', 'शिरपूर जैन', 'Malegaon', 'Washim', 'WSM', 'SB TR CP TM', 1290, 396),
+  v('PUS', 'Pusla', 'पुसला', 'Warud', 'Amravati', 'AMR', 'OR CT SB CP', 940, 431),
+  v('DHA', 'Dhapewada', 'धापेवाडा', 'Kalmeshwar', 'Nagpur', 'NGP', 'OR CT SB WH MS', 830, 365),
+  v('WAI', 'Waigaon', 'वायगाव', 'Samudrapur', 'Wardha', 'HGT', 'TM CT SB TR', 410, 229),
+  v('DBH', 'Dabhadi', 'दाभडी', 'Arni', 'Yavatmal', 'YTL', 'CT SB TR CP', 640, 238),
+  v('ADY', 'Adyal', 'अड्याळ', 'Pauni', 'Bhandara', 'TMS', 'PD CP WH GC', 875, 302),
+  v('MEN', 'Mendha (Lekha)', 'मेंढा (लेखा)', 'Dhanora', 'Gadchiroli', 'CHD', 'PD TR', 118, 84),
+  v('KHA', 'Khandale', 'खंडाळे', 'Alibag', 'Raigad', 'VSH', 'PD GC', 365, 144),
+  v('GHO', 'Gholvad', 'घोलवड', 'Dahanu', 'Palghar', 'VSH', 'CK PD GC', 590, 276),
+];
+
+export const MARKET_ROWS: [code: string, en: string, mr: string, district: string][] = [
+  ['BAR', 'Baramati APMC', 'बारामती बाजार समिती', 'Pune'],
+  ['PUN', 'Pune APMC', 'पुणे बाजार समिती', 'Pune'],
+  ['LSL', 'Lasalgaon APMC', 'लासलगाव बाजार समिती', 'Nashik'],
+  ['SAT', 'Satara APMC', 'सातारा बाजार समिती', 'Satara'],
+  ['SOL', 'Solapur APMC', 'सोलापूर बाजार समिती', 'Solapur'],
+  ['AHM', 'Ahilyanagar APMC', 'अहिल्यानगर बाजार समिती', 'Ahilyanagar'],
+  ['VSH', 'Vashi APMC (Mumbai)', 'वाशी बाजार समिती (मुंबई)', 'Thane'],
+  ['NSK', 'Nashik APMC', 'नाशिक बाजार समिती', 'Nashik'],
+  ['JLG', 'Jalgaon APMC', 'जळगाव बाजार समिती', 'Jalgaon'],
+  ['DHL', 'Dhule APMC', 'धुळे बाजार समिती', 'Dhule'],
+  ['NDB', 'Nandurbar APMC', 'नंदुरबार बाजार समिती', 'Nandurbar'],
+  ['SNG', 'Sangli APMC', 'सांगली बाजार समिती', 'Sangli'],
+  ['KOP', 'Kolhapur APMC', 'कोल्हापूर बाजार समिती', 'Kolhapur'],
+  ['CSN', 'Chh. Sambhajinagar APMC', 'छ. संभाजीनगर बाजार समिती', 'Chhatrapati Sambhajinagar'],
+  ['JLN', 'Jalna APMC', 'जालना बाजार समिती', 'Jalna'],
+  ['HNG', 'Hingoli APMC', 'हिंगोली बाजार समिती', 'Hingoli'],
+  ['NND', 'Nanded APMC', 'नांदेड बाजार समिती', 'Nanded'],
+  ['LTR', 'Latur APMC', 'लातूर बाजार समिती', 'Latur'],
+  ['AKL', 'Akola APMC', 'अकोला बाजार समिती', 'Akola'],
+  ['WSM', 'Washim APMC', 'वाशिम बाजार समिती', 'Washim'],
+  ['AMR', 'Amravati APMC', 'अमरावती बाजार समिती', 'Amravati'],
+  ['YTL', 'Yavatmal APMC', 'यवतमाळ बाजार समिती', 'Yavatmal'],
+  ['HGT', 'Hinganghat APMC', 'हिंगणघाट बाजार समिती', 'Wardha'],
+  ['NGP', 'Nagpur APMC', 'नागपूर बाजार समिती', 'Nagpur'],
+  ['TMS', 'Tumsar APMC', 'तुमसर बाजार समिती', 'Bhandara'],
+  ['GON', 'Gondia APMC', 'गोंदिया बाजार समिती', 'Gondia'],
+  ['CHD', 'Chandrapur APMC', 'चंद्रपूर बाजार समिती', 'Chandrapur'],
+];
+
+export const CROP_ROWS: [code: string, en: string, mr: string, variety: string, color: string][] = [
+  ['ON', 'Red onion', 'लाल कांदा', 'Red', '#C8285F'],
+  ['TO', 'Tomato', 'टोमॅटो', 'Local', '#E5533D'],
+  ['MZ', 'Yellow maize', 'पिवळा मका', 'Yellow', '#E3A21A'],
+  ['SB', 'Soybean', 'सोयाबीन', 'Yellow', '#9C7A3C'],
+  ['WH', 'Wheat', 'गहू', 'Lokwan', '#C9A227'],
+  ['JW', 'Jowar', 'ज्वारी', 'White', '#B08D57'],
+  ['CP', 'Chickpea', 'हरभरा', 'Desi', '#A0612B'],
+  ['PT', 'Potato', 'बटाटा', 'Jyoti', '#8D6E63'],
+  ['PG', 'Pomegranate', 'डाळिंब', 'Bhagwa', '#B3123E'],
+  ['GC', 'Green chilli', 'हिरवी मिरची', 'Green', '#2E9E44'],
+  ['CT', 'Cotton', 'कापूस', 'Long staple', '#8FA3AD'],
+  ['TR', 'Pigeon pea (tur)', 'तूर', 'Red', '#B5651D'],
+  ['JG', 'Sugarcane jaggery', 'ऊस गूळ', 'Kolhapuri', '#8A5A2B'],
+  ['PD', 'Paddy', 'भात (धान)', 'Common', '#7FA63A'],
+  ['GR', 'Grapes', 'द्राक्षे', 'Thompson', '#6BAA3A'],
+  ['BN', 'Banana', 'केळी', 'Grand Naine', '#D9B310'],
+  ['OR', 'Nagpur orange', 'नागपुरी संत्री', 'Nagpur', '#F08A1D'],
+  ['MS', 'Sweet lime', 'मोसंबी', 'Nucellar', '#9CB52A'],
+  ['TM', 'Turmeric', 'हळद', 'Rajapuri', '#D98E04'],
+  ['GN', 'Ginger', 'आले', 'Green', '#B99A5B'],
+  ['BJ', 'Bajra', 'बाजरी', 'Hybrid', '#7D8B6A'],
+  ['ST', 'Strawberry', 'स्ट्रॉबेरी', 'Winter Dawn', '#D8213B'],
+  ['CK', 'Chikoo', 'चिकू', 'Kalipatti', '#9A6B43'],
+];
+
+/** Grade A modal rate on the demo day, Rs per quintal. A missing market means the crop is not traded there. */
+export const BASE: Record<string, Record<string, number>> = {
+  ON: { BAR: 2200, PUN: 2350, LSL: 2300, SAT: 2250, SOL: 2100, AHM: 2180, VSH: 2320, NSK: 2260, DHL: 2050, KOP: 2280, SNG: 2240, CSN: 1980, NGP: 2330, JLG: 2020 },
+  TO: { BAR: 1450, PUN: 1600, SAT: 1380, SOL: 1300, AHM: 1420, VSH: 1750, NSK: 1520, KOP: 1480, CSN: 1340, NGP: 1560 },
+  MZ: { BAR: 2050, PUN: 2120, LSL: 2010, SOL: 2080, AHM: 2030, JLG: 2060, DHL: 2040, CSN: 1990, JLN: 2000, NDB: 2020 },
+  SB: { BAR: 7380, LSL: 7390, SOL: 7450, AHM: 7360, LTR: 7650, HNG: 7600, WSM: 7560, AKL: 7540, AMR: 7470, NGP: 7420, YTL: 7400, HGT: 7440, JLN: 7430, KOP: 7410, NND: 7520 },
+  WH: { BAR: 2850, PUN: 3050, SOL: 2900, AHM: 2800, VSH: 3150, NGP: 2960, SAT: 2880, AKL: 2820, TMS: 2790 },
+  JW: { BAR: 3400, PUN: 3700, SAT: 3450, SOL: 3850, AHM: 3300, LTR: 3550, SNG: 3500, CSN: 3250 },
+  CP: { BAR: 5600, PUN: 5800, LSL: 5500, SOL: 5700, AHM: 5550, LTR: 5850, AKL: 5780, WSM: 5740, AMR: 5690, HNG: 5720, JLG: 5660, YTL: 5610, TMS: 5580 },
+  PT: { PUN: 1900, LSL: 1800, SAT: 1750, AHM: 1850, VSH: 2100, NSK: 1820, NGP: 1880 },
+  PG: { BAR: 9500, PUN: 11000, SOL: 10500, AHM: 9800, VSH: 12500, NSK: 10200, SNG: 9900 },
+  GC: { BAR: 3000, PUN: 3200, SAT: 2900, VSH: 3600, NDB: 3100, KOP: 3150, NGP: 3350, TMS: 3050 },
+  CT: { JLG: 8850, DHL: 8800, CSN: 8780, JLN: 8920, AKL: 9250, AMR: 9080, YTL: 9120, HGT: 9180, NGP: 8960, NND: 8900 },
+  TR: { BAR: 9900, PUN: 10300, SOL: 10350, AHM: 9950, LTR: 10650, AKL: 10250, AMR: 10050, WSM: 10150, JLN: 10100, CSN: 9980, NGP: 10180, YTL: 10020, HGT: 10080, CHD: 9850 },
+  JG: { BAR: 5050, PUN: 5200, KOP: 5400, SNG: 5250, SAT: 5300, VSH: 5500 },
+  PD: { GON: 2650, TMS: 2700, CHD: 2600, NGP: 2680, DHL: 2520, VSH: 2750 },
+  GR: { BAR: 6800, PUN: 7200, NSK: 7400, LSL: 7000, SNG: 7100, SOL: 6900, VSH: 8200, JLN: 6700 },
+  BN: { BAR: 1500, PUN: 1650, JLG: 1700, NND: 1550, HNG: 1480, SOL: 1600, VSH: 1900 },
+  OR: { NGP: 3250, AMR: 3150, PUN: 4100, VSH: 4400, AKL: 3050 },
+  MS: { JLN: 3100, CSN: 3000, NGP: 2950, PUN: 3500, VSH: 3800 },
+  TM: { HNG: 14600, SNG: 15100, NND: 14300, WSM: 14200, HGT: 14400, KOP: 14700 },
+  GN: { SAT: 2900, CSN: 2800, PUN: 3400, VSH: 4200, SNG: 3000 },
+  BJ: { BAR: 2950, PUN: 3150, AHM: 3000, SOL: 2980, LSL: 3050, DHL: 2900, CSN: 2920, NSK: 3080 },
+  ST: { SAT: 16000, PUN: 18500, VSH: 21000 },
+  CK: { VSH: 3400, PUN: 3200, NSK: 2900 },
+};
+
+/** Grower's note on a lot: how it was farmed, in both languages */
+export const FARMING: Record<string, string[]> = {
+  ON: ['Drip irrigation, stored in ventilated chawl · ठिबक सिंचन, हवेशीर चाळीत साठवण', 'Kharif red onion, dry and sorted · खरीप लाल कांदा, वाळवून निवडलेला'],
+  TO: ['Staked crop on mulching and drip · मल्चिंग व ठिबकवर बांधणी', 'Picked at dawn, 20 kg crates · पहाटे तोडणी, २० किलो क्रेट'],
+  MZ: ['Moisture under 14%, machine shelled · ओलावा १४% खाली, यंत्राने मळणी'],
+  SB: ['BBF sowing, rainfed · बीबीएफ पेरणी, कोरडवाहू', 'Cleaned, moisture 10%, 60 kg bags · स्वच्छ, ओलावा १०%, ६० किलो पोती'],
+  WH: ['Sprinkler irrigated Lokwan · तुषार सिंचन, लोकवन'],
+  JW: ['Rainfed rabi jowar on residual moisture · कोरडवाहू रब्बी ज्वारी', 'Maldandi type, hand threshed · मालदांडी, हाताने मळणी'],
+  CP: ['No-till after soybean · सोयाबीननंतर शून्य मशागत', 'Desi gram, cleaned · देशी हरभरा, स्वच्छ'],
+  PT: ['Hill-grown, graded by size · डोंगरी बटाटा, आकारानुसार प्रतवारी'],
+  PG: ['Bagged fruit, farm pond and drip · फळांना पिशव्या, शेततळे व ठिबक', 'Export size, residue tested · निर्यात आकार, अवशेष तपासणी'],
+  GC: ['Mulching and drip, picked today · मल्चिंग व ठिबक, आजची तोडणी'],
+  CT: ['Rainfed, clean first picking · कोरडवाहू, स्वच्छ पहिली वेचणी', 'Integrated pest management, kept in cotton cloth · एकात्मिक कीड नियंत्रण, सुती कापडात साठवण'],
+  TR: ['Intercropped with soybean · सोयाबीनसोबत आंतरपीक', 'Rainfed tur, sun-dried · कोरडवाहू तूर, उन्हात वाळवलेली'],
+  JG: ['Chemical-free jaggery, 10 kg blocks · रसायनमुक्त गूळ, १० किलो ढेप', 'Trench-planted cane on drip · पट्टा पद्धत ऊस, ठिबक सिंचन'],
+  PD: ['SRI method transplanting · श्री पद्धतीने लागवड', 'Organic paddy from farmers’ group · शेतकरी गटाचा सेंद्रिय भात'],
+  GR: ['Y-trellis vineyard, farm pond irrigated · वाय मांडव, शेततळ्याचे पाणी', 'Export protocol, residue tested · निर्यात नियमावली, अवशेष तपासणी'],
+  BN: ['Tissue culture plants, drip fertigation · ऊतिसंवर्धित रोपे, ठिबकमधून खते', 'Bunch covered, export hands · घडांना आच्छादन, निर्यात प्रत'],
+  OR: ['Ambia crop, double-ring irrigation · आंबिया बहार, दुहेरी रिंग सिंचन', 'Orchard-packed, 20 kg crates · बागेतच पॅकिंग, २० किलो क्रेट'],
+  MS: ['Drip orchard, water-saving mulch · ठिबकवरील बाग, आच्छादन'],
+  TM: ['Raised beds with drip, boiled and polished · गादीवाफा व ठिबक, शिजवून पॉलिश', 'Organic inputs, high curcumin · सेंद्रिय निविष्ठा, जास्त कुरकुमिन'],
+  GN: ['Raised beds, drip irrigated · गादीवाफा, ठिबक सिंचन'],
+  BJ: ['Rainfed millet, no chemicals · कोरडवाहू भरडधान्य, रसायनमुक्त'],
+  ST: ['Raised beds under mulch, 2 kg punnets · गादीवाफा व मल्चिंग, २ किलो पनेट'],
+  CK: ['Old orchard, organic manure · जुनी बाग, सेंद्रिय खत', 'Tree-ripe, graded · झाडावर पक्व, प्रतवारी केलेले'],
+};
+
+export const FIRST: [string, string][] = [['Sunil', 'सुनील'], ['Mangal', 'मंगल'], ['Balasaheb', 'बाळासाहेब'], ['Savita', 'सविता'], ['Ramesh', 'रमेश'], ['Vandana', 'वंदना'], ['Dnyaneshwar', 'ज्ञानेश्वर'], ['Shobha', 'शोभा'], ['Prakash', 'प्रकाश'], ['Rekha', 'रेखा'], ['Tukaram', 'तुकाराम'], ['Sarika', 'सारिका'], ['Vitthal', 'विठ्ठल'], ['Nanda', 'नंदा'], ['Santosh', 'संतोष'], ['Usha', 'उषा'], ['Maruti', 'मारुती'], ['Jyoti', 'ज्योती'], ['Kisan', 'किसन'], ['Alka', 'अलका'], ['Namdev', 'नामदेव'], ['Surekha', 'सुरेखा'], ['Bhausaheb', 'भाऊसाहेब'], ['Chhaya', 'छाया']];
+export const LAST: [string, string][] = [['Patil', 'पाटील'], ['Deshmukh', 'देशमुख'], ['Shinde', 'शिंदे'], ['Jadhav', 'जाधव'], ['Chavan', 'चव्हाण'], ['Gaikwad', 'गायकवाड'], ['Kale', 'काळे'], ['Thorat', 'थोरात'], ['Wagh', 'वाघ'], ['Ingle', 'इंगळे'], ['Raut', 'राऊत'], ['Bhoyar', 'भोयर'], ['Mahajan', 'महाजन'], ['Salunkhe', 'साळुंखे'], ['Mane', 'माने'], ['Kadam', 'कदम'], ['Sonawane', 'सोनवणे'], ['Wankhede', 'वानखेडे'], ['Gavit', 'गावित']];
+
+/** Fictional buyers. [code, English, Marathi, villages] */
+export const BUYERS: [string, string, string, string][] = [
+  ['B06', 'Godakath Fruits Demo', 'गोदाकाठ फ्रुट्स', 'VIN MOH NAR KAD'],
+  ['B07', 'Khandesh Banana Traders', 'खान्देश केळी ट्रेडर्स', 'TAN BRP KAT MAL KUR'],
+  ['B08', 'Vidarbha Cotton Ginners', 'विदर्भ कॉटन जिनर्स', 'PUS DHA WAI DBH TAN PAT KAD'],
+  ['B09', 'Santra Nagari Fruits', 'संत्रा नगरी फ्रुट्स', 'PUS DHA KAD'],
+  ['B10', 'Manjara Dal Mill', 'मांजरा दाळ मिल', 'BOR SHI KUR DBH WAI PAT PIM SUP'],
+  ['B11', 'Marathwada Soya Agro', 'मराठवाडा सोया ॲग्रो', 'BOR SHI KUR KAD PUS DHA WAI DBH'],
+  ['B12', 'Krishna Valley Spices', 'कृष्णा व्हॅली मसाले', 'SAV NRS KUR WAI SHI'],
+  ['B13', 'Panchganga Gul Traders', 'पंचगंगा गूळ ट्रेडर्स', 'NRS PIM DOR KAT MAL'],
+  ['B14', 'Wainganga Rice Mill', 'वैनगंगा राईस मिल', 'ADY MEN BRP'],
+  ['B15', 'Sagar Kinara Agro', 'सागर किनारा ॲग्रो', 'KHA GHO'],
+  ['B16', 'Sahyagiri Berry Fresh', 'सह्यगिरी बेरी फ्रेश', 'BHI NAR'],
+  ['B17', 'Bhima Anar Exports', 'भीमा अनार एक्स्पोर्ट्स', 'AJN SAV PIM KAT'],
+  ['B18', 'Bharad Dhanya Women SHG', 'भरडधान्य महिला बचत गट', 'HIW RAL AJN BRP MOR SUP'],
+  ['B19', 'Deccan Grain House', 'डेक्कन ग्रेन हाऊस', 'HIW RAL BOR SAV ADY MEN MOR'],
+];

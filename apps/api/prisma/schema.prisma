@@ -20,6 +20,7 @@ model Village {
   district String
   active   Boolean @default(true)
   eligibleFarmers Int?
+  registeredFarmers Int?
   markets  VillageMarket[]
 }
 
@@ -64,6 +65,8 @@ model User {
   locale      String   @default("mr-IN")
   color       String   @default("#5FE08F")
   state       String   @default("active")
+  privacyNotice Boolean @default(true)
+  allowAssist   Boolean @default(true)
   createdAt   DateTime @default(now())
   memberships Membership[]
   sessions    Session[]
@@ -77,6 +80,7 @@ model Membership {
   state       String  @default("active") // active | pending | revoked
   reason      String?
   version     Int     @default(1)
+  createdAt   DateTime @default(now())
   user        User    @relation(fields: [userId], references: [id])
   @@unique([userId, villageCode, role])
 }
@@ -280,6 +284,7 @@ model AuditEvent {
   target      String
   villageCode String?
   reason      String?
+  detail      String?  // sentence shown in the audit history
   at          DateTime @default(now())
   requestId   String?
   @@index([villageCode, at])

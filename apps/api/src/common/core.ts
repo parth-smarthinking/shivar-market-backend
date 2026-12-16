@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpException } from '@nestjs/common';
 import { z } from 'zod';
+import { CROP_ROWS, MARKET_ROWS, VILLAGE_ROWS } from './catalogue.js';
 import type { Tx } from './prisma.service.js';
 
 /* ---------- demo clock (BRD §22: 15 Dec 2026, 10:00 IST) ---------- */
@@ -95,10 +96,25 @@ export async function audit(
   target: string,
   villageCode?: string | null,
   reason?: string | null,
+  detail?: string | null,
 ) {
-  await tx.auditEvent.create({ data: { actor, action, target, villageCode, reason, at: new Date() } });
+  await tx.auditEvent.create({ data: { actor, action, target, villageCode, reason, detail, at: NOW() } });
 }
 
 /** Contact data must not appear in public notes (BRD LS-02). */
 export const hasContact = (s: string) =>
   /(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/.test(normDigits(s)) || /\S+@\S+\.\S+/.test(s);
+
+/* ---------- demo catalogue ---------- */
+export const CROPS = CROP_ROWS.map((c) => c[0]) as [string, ...string[]];
+export const PRODUCTS = [...CROPS, 'ONB'] as [string, ...string[]];
+export const MARKETS = MARKET_ROWS.map((m) => m[0]) as [string, ...string[]];
+export const VILLAGES = VILLAGE_ROWS.map((x) => x.code) as [string, ...string[]];
+/** The APMC a village normally sells at. Used as its reference market. */
+export const homeMarket = (village: string) => VILLAGE_ROWS.find((x) => x.code === village)?.home ?? 'BAR';
+/** The six fictional identities offered on the sign-in screen, in display order. */
+export const IDENTITIES = ['F01', 'B01', 'B02', 'O01', 'O02', 'A01'] as const;
+/** Plain number for audit sentences: 120000 cKg -> "12" q or "1200" kg */
+export const plainQ = (ckg: number) => String(ckg / 10000);
+export const plainKg = (ckg: number) => String(ckg / 100);
+export const plainRs = (paise: number) => String(paise / 100);

@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Village markets demo</title>
+<meta name="claude:search" content="A clickable bilingual Marathi and English demo of a village agriculture market web app. Compare simulated APMC prices for ten crops across seven markets in a 3D column chart and trend lines, see village demand against supply, list produce, send buyer quotes and compare proceeds. Frosted-glass dashboard in deep green with gold accents; similar to a mandi price board or farm marketplace.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('shivar-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* =====================================================================
+   Village markets · stylesheet v3
+   One layer: BRD UI-02 colour tokens + frosted glass + 3D depth system.
+   ===================================================================== */
+:root{color-scheme:light dark;
+/* BRD UI-02 colour tokens */
+--head:light-dark(#13463E,#06100D);
+--pri:light-dark(#006349,#3ED598);--pri-d:light-dark(#00402F,#1F8F63);--onpri:light-dark(#FFFFFF,#04221A);
+--dem:light-dark(#165B91,#6CB8FF);--dem-d:light-dark(#0C3A5E,#2E78B8);
+--sup:light-dark(#006349,#5FE08F);
+--ink:light-dark(#122F2B,#ECF3E4);--ink2:light-dark(#455F5D,#A8C3B8);
+--gold:#F6C45D;--gold-d:#BF8B2A;
+--m1:light-dark(#B0450C,#FFB054);--m2:light-dark(#B4235A,#FF6E99);
+--warnbg:light-dark(#FFF5E0,#3A2A0A);--warn:light-dark(#834603,#FFCB78);
+--errbg:light-dark(#FFF1F0,#3D1418);--err:light-dark(#A22932,#FF9AA1);
+--okbg:light-dark(#ECF5EE,#0F3A26);--ok:light-dark(#006349,#7CF0B0);
+--font:'Noto Sans','Noto Sans Devanagari',system-ui,sans-serif;
+/* glass surfaces */
+--glass:light-dark(rgba(255,255,255,.55),rgba(16,34,29,.55));
+--glass-hi:light-dark(rgba(255,255,255,.82),rgba(20,42,36,.84));
+--glass-lo:light-dark(rgba(255,255,255,.40),rgba(255,255,255,.05));
+--edge:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.13));
+--rule:light-dark(rgba(18,47,43,.10),rgba(255,255,255,.09));
+--ctl:light-dark(#596E68,rgba(255,255,255,.34));
+--blur:blur(18px) saturate(160%);--blur2:blur(22px) saturate(180%);--gface:linear-gradient(180deg,light-dark(rgba(255,255,255,.74),rgba(255,255,255,.13)),light-dark(rgba(255,255,255,.38),rgba(255,255,255,.04)));--gtint:linear-gradient(0deg,light-dark(rgba(0,150,100,.24),rgba(62,213,152,.24)),light-dark(rgba(0,150,100,.05),rgba(62,213,152,.05)) 62%,transparent);--gtint2:linear-gradient(0deg,light-dark(rgba(0,150,100,.38),rgba(62,213,152,.34)),light-dark(rgba(0,150,100,.10),rgba(62,213,152,.10)) 66%,transparent);--gline:light-dark(rgba(0,140,95,.75),rgba(62,213,152,.8));--gedge:light-dark(rgba(255,255,255,.92),rgba(255,255,255,.16));--gsh:inset 0 1px 0 var(--hl),0 4px 14px var(--shc2);--gsh-on:inset 0 1px 0 var(--hl),inset 0 -2px 0 var(--gline),0 10px 24px light-dark(rgba(0,120,80,.22),rgba(0,0,0,.45));--panel:var(--glass-hi);--panel2:light-dark(rgba(18,47,43,.08),rgba(255,255,255,.08));--line:var(--ink);
+/* depth */
+--shc:light-dark(rgba(19,70,62,.16),rgba(0,0,0,.55));
+--shc2:light-dark(rgba(19,70,62,.08),rgba(0,0,0,.35));
+--slab:light-dark(#C3D5CD,#0A2019);
+--hl:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.08));
+/* layout */
+--gut:clamp(16px,3.2vw,56px);--wrap:1680px;
+--pad:max(var(--gut),calc((100% - var(--wrap)) / 2));
+--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+/* ---------- base ---------- */
+*{box-sizing:border-box;min-width:0}
+html{background:light-dark(#E7F0EC,#071310);overflow-x:clip}
+html,body{min-height:100%}
+body{margin:0;color:var(--ink);font:16px/1.55 var(--font);overflow-x:clip}
+:lang(mr) body{line-height:1.625}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+h1,h2,h3{margin:0;font-weight:700}
+h1{font-size:32px;line-height:40px;letter-spacing:-.01em}
+h2{font-size:20px;line-height:28px}
+h3{font-size:18px;line-height:26px}
+p{margin:.4em 0}
+code{font-size:.9em;padding:1px 6px;border-radius:6px;background:var(--glass-lo)}
+.skip{position:absolute;left:-999px;top:8px;background:var(--gold);color:#122F2B;padding:10px 14px;border-radius:8px;z-index:99}
+.skip:focus{left:8px}
+:focus-visible{outline:3px solid var(--dem);outline-offset:2px;box-shadow:0 0 0 2px #fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.muted{color:var(--ink2)}.small{font-size:14px}.num{font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+
+/* ---------- 3D background: colour fields + perspective field grid ---------- */
+.bgfx{position:fixed;inset:-40px;z-index:0;pointer-events:none;overflow:hidden;
+ transform:translate3d(calc(var(--px,0) * -14px),calc(var(--py,0) * -10px),0);transition:transform .6s var(--ease);
+ background:
+  radial-gradient(60vmax 60vmax at 8% 0%,light-dark(rgba(0,99,73,.30),rgba(0,140,100,.35)),transparent 60%),
+  radial-gradient(50vmax 50vmax at 100% 10%,light-dark(rgba(22,91,145,.24),rgba(40,110,190,.30)),transparent 60%),
+  radial-gradient(55vmax 55vmax at 85% 100%,light-dark(rgba(246,196,93,.32),rgba(246,196,93,.16)),transparent 60%),
+  radial-gradient(45vmax 45vmax at 0% 95%,light-dark(rgba(95,200,150,.28),rgba(30,120,90,.30)),transparent 60%),
+  linear-gradient(160deg,light-dark(#EEF6F2,#06110E),light-dark(#E3EEF1,#0A1A20))}
+.bgfx i{position:absolute;border-radius:50%;filter:blur(50px);opacity:.8;animation:float 22s ease-in-out infinite alternate}
+.bgfx i:nth-child(1){width:34vmax;height:34vmax;left:-8vmax;top:30%;background:light-dark(#9FE3C2,#0E5A43)}
+.bgfx i:nth-child(2){width:28vmax;height:28vmax;right:-6vmax;top:-6vmax;background:light-dark(#A9CDF0,#174B7A);animation-delay:-8s}
+.bgfx i:nth-child(3){width:26vmax;height:26vmax;right:18%;bottom:-10vmax;background:light-dark(#FCE2A6,#5A4614);animation-delay:-14s}
+.bgfx::after{content:"";position:absolute;left:-60%;right:-60%;bottom:-6%;height:58vh;transform-origin:50% 100%;
+ transform:perspective(520px) rotateX(64deg) translateX(calc(var(--px,0) * -40px));
+ background-image:linear-gradient(light-dark(rgba(0,99,73,.16),rgba(62,213,152,.12)) 1.5px,transparent 1.5px),linear-gradient(90deg,light-dark(rgba(0,99,73,.16),rgba(62,213,152,.12)) 1.5px,transparent 1.5px);
+ background-size:72px 72px;-webkit-mask-image:linear-gradient(to top,#000 5%,transparent 80%);mask-image:linear-gradient(to top,#000 5%,transparent 80%);animation:field 7s linear infinite}
+@keyframes float{to{transform:translate(4vmax,-3vmax) scale(1.08)}}
+@keyframes field{to{background-position:0 72px,0 0}}
+
+/* ---------- shell ---------- */
+.app{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh}
+header.top{position:sticky;top:0;z-index:30;color:#fff;background:linear-gradient(180deg,light-dark(rgba(19,70,62,.86),rgba(8,22,18,.82)),light-dark(rgba(19,70,62,.70),rgba(8,22,18,.66)));backdrop-filter:var(--blur2);-webkit-backdrop-filter:var(--blur2);border-bottom:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 28px rgba(10,40,34,.24)}
+.topin{display:flex;align-items:stretch;gap:8px 28px;min-height:76px;padding:0 var(--pad)}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;flex:none;perspective:300px}
+.brand b{font-weight:700;font-size:24px;line-height:1.2}
+.brand svg{transition:transform .6s var(--spring);filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+nav.top{display:flex;gap:4px;margin-right:auto;align-self:stretch}
+nav.top a{display:flex;align-items:center;padding:0 14px;color:#fff;text-decoration:none;font-weight:600;font-size:17px;opacity:.86;white-space:nowrap;border-radius:10px 10px 0 0;box-shadow:inset 0 -4px 0 transparent;transition:transform .2s var(--ease),background .2s,box-shadow .2s,opacity .2s}
+nav.top a:hover{opacity:1;background:linear-gradient(0deg,rgba(62,213,152,.22),rgba(62,213,152,.03) 75%,transparent)}
+nav.top a.act{opacity:1;background:linear-gradient(0deg,rgba(62,213,152,.36),rgba(62,213,152,.07) 72%,transparent);box-shadow:inset 0 -3px 0 #3ED598,0 10px 24px rgba(62,213,152,.14)}
+.hr{display:flex;align-items:center;gap:12px;flex:none}
+.tb{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:transparent;color:#fff;cursor:pointer;font-weight:700;font-size:18px;white-space:nowrap;transition:transform .2s var(--ease),background .2s}
+.tb:hover{background:linear-gradient(0deg,rgba(62,213,152,.28),rgba(255,255,255,.06));box-shadow:inset 0 -2px 0 #3ED598}
+.demo{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--gold);color:#122F2B;font-weight:800;letter-spacing:.06em;font-size:15px;white-space:nowrap;box-shadow:0 3px 0 var(--gold-d),0 8px 18px rgba(246,196,93,.35);transition:transform .2s var(--ease)}
+.util{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px var(--pad);font-size:14px;background:linear-gradient(180deg,light-dark(rgba(255,255,255,.55),rgba(255,255,255,.06)),light-dark(rgba(255,255,255,.28),rgba(255,255,255,.02)));backdrop-filter:var(--blur2);-webkit-backdrop-filter:var(--blur2);border-bottom:1px solid var(--edge)}
+.util .clock{margin-left:auto;color:var(--ink2)}.util .clock b{color:var(--ink)}
+.tick{position:relative;z-index:2;overflow:hidden;white-space:nowrap;font-weight:600;font-size:14px;background:light-dark(rgba(255,255,255,.32),rgba(255,255,255,.04));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-bottom:1px solid var(--edge)}
+.tick>div{display:inline-flex;gap:34px;padding:7px 0;animation:mq 60s linear infinite;width:max-content}
+.tick:hover>div{animation-play-state:paused}
+.tick em{font-style:normal;font-weight:700}
+.tick .up{color:var(--ok)}.tick .dn{color:var(--err)}
+@keyframes mq{to{transform:translateX(-50%)}}
+main{flex:1;width:100%;max-width:calc(var(--wrap) + 2 * var(--gut));margin-inline:auto;padding:28px var(--gut) 56px}
+.bnav{display:none}
+
+/* ---------- controls ---------- */
+.ub,.chip{background:var(--gface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--gedge);color:var(--ink)}
+.sel,.inp{background:var(--gface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1.5px solid var(--ctl);color:var(--ink)}
+.ub{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:var(--gsh);transition:transform .2s var(--ease),box-shadow .25s,background .25s}
+.ub svg{width:18px;height:18px;flex:none}
+.ub.off{background:var(--errbg);color:var(--err);border-color:var(--err)}
+.chip{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;font-weight:600;cursor:pointer;box-shadow:var(--gsh);transition:transform .2s var(--ease),box-shadow .25s,background .25s}
+.chip.on{background:var(--gtint2),var(--gface);color:var(--ink);font-weight:700;box-shadow:var(--gsh-on)}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.sel{min-height:44px;border-radius:10px;padding:0 12px;font-weight:600}
+label.f{display:grid;gap:6px;font-weight:600;font-size:14px}
+.inp{min-height:48px;border-radius:10px;padding:10px 12px;font-size:16px;width:100%;box-shadow:inset 0 2px 4px var(--shc2);transition:box-shadow .2s,border-color .2s}
+.inp:focus{border-color:var(--pri)}
+textarea.inp{min-height:90px;resize:vertical}
+.inp[aria-invalid=true]{border-color:var(--err);background:var(--errbg)}
+.err{color:var(--err);font-size:14px;font-weight:600}
+.fgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.uq{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,auto);gap:8px}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--gedge);border-radius:14px;background:var(--gface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--gsh)}
+.seg button{min-height:40px;padding:0 14px;border:0;border-radius:11px;background:transparent;cursor:pointer;font-weight:700;transition:background .25s,box-shadow .25s}
+.seg button.on{background:var(--gtint2),light-dark(rgba(255,255,255,.7),rgba(255,255,255,.08));color:var(--ink);box-shadow:inset 0 -2px 0 var(--gline),0 4px 12px var(--shc2)}
+
+/* 3D buttons: a solid edge under the face that compresses on press */
+.btn{--e:var(--pri-d);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;border:2px solid var(--pri);background:linear-gradient(180deg,color-mix(in srgb,var(--pri),#fff 10%),var(--pri));color:var(--onpri);font-weight:700;cursor:pointer;text-decoration:none;
+ box-shadow:0 4px 0 var(--e),0 10px 22px var(--shc);transform:translateY(0);transition:transform .15s var(--ease),box-shadow .15s var(--ease),filter .15s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--e),0 4px 10px var(--shc)}
+.btn.alt{--e:light-dark(rgba(0,99,73,.35),rgba(62,213,152,.3));background:var(--gface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--pri);border-color:var(--pri)}
+.btn.gold{--e:var(--gold-d);background:linear-gradient(180deg,#FFD57A,var(--gold));color:#122F2B;border-color:var(--gold)}
+.btn.dem{--e:var(--dem-d);background:linear-gradient(180deg,color-mix(in srgb,var(--dem),#fff 10%),var(--dem));color:#fff;border-color:var(--dem)}
+.btn.bad{--e:light-dark(rgba(162,41,50,.45),rgba(255,154,161,.35));background:var(--errbg);color:var(--err);border-color:var(--err)}
+.btn.sm{min-height:44px;padding:0 14px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* ---------- surfaces ---------- */
+.card,.offer,.hero3d,.cr,.qi,.empty,.banner{backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.card{position:relative;background:linear-gradient(160deg,light-dark(rgba(255,255,255,.68),rgba(28,56,48,.62)),light-dark(rgba(255,255,255,.40),rgba(12,30,26,.50)));border:1px solid var(--edge);border-radius:20px;padding:clamp(18px,2vw,28px);
+ box-shadow:inset 0 1px 0 var(--hl),0 2px 6px var(--shc2),0 18px 40px var(--shc)}
+.grid{display:grid;gap:24px}
+.g2{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
+.g3{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.g75{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-radius:14px;border:1.5px solid currentColor;margin-bottom:18px;font-weight:600}
+.banner.warn{background:light-dark(rgba(255,245,224,.85),rgba(58,42,10,.65));color:var(--warn)}
+.banner.ok{background:light-dark(rgba(236,245,238,.85),rgba(15,58,38,.65));color:var(--ok)}
+.banner.err{background:light-dark(rgba(255,241,240,.85),rgba(61,20,24,.65));color:var(--err)}
+.banner.info{background:var(--glass-hi);color:var(--ink)}
+.hero{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+.hero p{color:var(--ink2);max-width:90ch;margin-top:6px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;line-height:21px;color:var(--pri);margin-bottom:6px}
+.kicker::before{content:"";width:18px;height:3px;border-radius:2px;background:var(--gold)}
+.big{font-weight:800;font-size:clamp(32px,3.2vw,48px);line-height:1.1}
+.mid{font-weight:700;font-size:clamp(22px,2vw,28px);line-height:1.2}
+.unit{font-size:16px;font-weight:600;color:var(--ink2)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1.5px solid currentColor;white-space:nowrap}
+.pill.fresh,.pill.open,.pill.verified,.pill.synced{background:var(--okbg);color:var(--ok)}
+.pill.delayed,.pill.pending,.pill.draft{background:var(--warnbg);color:var(--warn)}
+.pill.unavailable,.pill.withdrawn,.pill.declined,.pill.expired,.pill.hidden,.pill.rejected{background:var(--errbg);color:var(--err)}
+.pill.closed,.pill.used,.pill.superseded,.pill.sold{background:var(--glass-lo);color:var(--ink2)}
+.stamp{display:inline-block;font-weight:800;font-size:13px;padding:4px 10px;border:2px solid currentColor;border-radius:8px;color:var(--err);letter-spacing:.04em}
+.empty{text-align:center;padding:30px 16px;border:1.5px dashed light-dark(rgba(18,47,43,.25),rgba(255,255,255,.2));border-radius:20px;color:var(--ink2);background:var(--glass-lo)}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:6px}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+
+/* ---------- home: 3D hero ---------- */
+.hero3d{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px 40px;align-items:center;margin-bottom:26px;padding:clamp(20px,3vw,40px);border-radius:28px;overflow:hidden;
+ background:linear-gradient(135deg,light-dark(rgba(255,255,255,.72),rgba(18,40,34,.72)),light-dark(rgba(236,245,238,.45),rgba(10,30,26,.45)));border:1px solid var(--edge);
+ box-shadow:inset 0 1px 0 var(--hl),0 30px 60px var(--shc)}
+.hero3d::before{content:"";position:absolute;width:420px;height:420px;right:-120px;top:-160px;border-radius:50%;background:radial-gradient(closest-side,rgba(246,196,93,.35),transparent);pointer-events:none}
+.hero3d h1{margin-top:2px}
+.hero3d p{color:var(--ink2);max-width:62ch;margin-top:8px}
+.kpis{display:flex;flex-wrap:wrap;gap:14px;margin-top:22px}
+.kp{display:grid;gap:2px;min-width:150px;padding:12px 16px 14px;border-radius:16px;background:var(--glass-hi);border:1px solid var(--edge);text-decoration:none;
+ box-shadow:0 1px 0 var(--slab),0 2px 0 var(--slab),0 3px 0 var(--slab),0 4px 0 var(--slab),0 5px 0 var(--slab),0 16px 26px var(--shc);transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.kp span{font-size:13px;color:var(--ink2);font-weight:600}
+.kp b{font-size:22px;line-height:1.2}
+.kp.d b{color:var(--dem)}.kp.s b{color:var(--pri)}.kp.w b{color:var(--warn)}
+.stage{position:relative;height:330px;perspective:1100px;perspective-origin:50% 25%;touch-action:pan-y}
+.stage.sm{height:250px;margin:6px 0 34px}
+.orbit{position:absolute;inset:0;transform-style:preserve-3d;animation:sway 10s ease-in-out infinite alternate}
+.stage:hover .orbit{animation-play-state:paused}
+@keyframes sway{from{transform:rotateY(-4deg)}to{transform:rotateY(4deg)}}
+.world{--w:58px;--d:58px;position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--rx,-16deg)) rotateY(var(--ry,-24deg));transition:transform .5s var(--ease)}
+.stage.sm .world{--w:34px;--d:34px}
+.floor{position:absolute;left:3%;right:3%;bottom:52px;height:230px;transform-origin:50% 100%;transform:translateZ(110px) rotateX(90deg);border-radius:26px;
+ background:radial-gradient(closest-side,light-dark(rgba(0,99,73,.16),rgba(62,213,152,.16)),transparent),
+  repeating-linear-gradient(0deg,var(--rule) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 34px),var(--glass);
+ border:1px solid var(--edge);box-shadow:0 0 0 1px var(--rule),0 30px 60px var(--shc)}
+.stage.sm .floor{height:170px;bottom:44px;transform:translateZ(80px) rotateX(90deg)}
+.bars3d{position:absolute;left:0;right:0;bottom:52px;display:flex;justify-content:space-evenly;align-items:flex-end;transform-style:preserve-3d}
+.stage.sm .bars3d{bottom:44px}
+.grp{position:relative;display:flex;gap:20px;justify-content:center;min-width:64px;align-items:flex-end;transform-style:preserve-3d}
+.stage.sm .grp{gap:10px}
+.gc{position:absolute;top:calc(100% + 16px);left:50%;transform:translateX(-50%) translateZ(70px);white-space:nowrap;font-weight:700;font-size:13px;color:var(--ink2);text-decoration:none}
+.stage:not(.sm) .cub s{display:none}
+.stage.sm .gc{top:calc(100% + 30px);transform:translateX(-50%) translateZ(50px)}
+.cub{position:relative;width:var(--w);height:var(--h);transform-style:preserve-3d;animation:rise 1.2s var(--spring) both;animation-delay:var(--dl,0s)}
+@keyframes rise{from{height:0}}
+.cub>i{position:absolute;display:block}
+.cub .fr{inset:0;transform:translateZ(calc(var(--d) / 2));border-radius:6px 6px 0 0;background:linear-gradient(180deg,color-mix(in srgb,var(--c),#fff 22%),var(--c) 55%,color-mix(in srgb,var(--c),#000 12%));box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.cub .fr::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,rgba(255,255,255,.38) 0 22%,transparent 23% 60%,rgba(255,255,255,.12) 61%)}
+.cub .sd{top:0;bottom:0;width:var(--d);left:calc(50% - var(--d) / 2);transform:rotateY(90deg) translateZ(calc(var(--w) / 2));background:linear-gradient(180deg,color-mix(in srgb,var(--c),#000 18%),color-mix(in srgb,var(--c),#000 38%))}
+.cub .tp{left:0;right:0;top:0;height:var(--d);transform-origin:50% 0;transform:translateZ(calc(var(--d) / 2)) rotateX(-90deg);background:color-mix(in srgb,var(--c),#fff 40%);border-radius:6px 6px 0 0}
+.cub .sh{left:-14px;right:-30px;bottom:0;height:calc(var(--d) + 26px);transform-origin:50% 100%;transform:translateZ(calc(var(--d) / 2 + 13px)) rotateX(90deg);background:radial-gradient(closest-side,rgba(0,0,0,.30),transparent);filter:blur(5px)}
+.cub em{position:absolute;bottom:calc(100% + var(--d) * .62);left:50%;transform:translateX(-50%) translateZ(calc(var(--d) / 2));font-style:normal;font-weight:800;font-size:15px;white-space:nowrap;color:var(--ink);padding:3px 9px;border-radius:9px;background:var(--glass-hi);border:1px solid var(--edge);box-shadow:0 6px 14px var(--shc2)}
+.stage.sm .cub em{font-size:12px;padding:2px 6px}
+.cub s{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%) translateZ(calc(var(--d) / 2 + 4px));text-decoration:none;font-size:12px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.legend3d{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin-top:46px;font-size:13px;color:var(--ink2)}
+.legend3d i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;box-shadow:2px 2px 0 rgba(0,0,0,.2)}
+
+/* ---------- prices + balance (BRD desktop design) ---------- */
+.fbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.7fr) minmax(0,1.2fr) auto;gap:16px 24px;align-items:end;margin-bottom:24px}
+.fbar .fact{display:flex;gap:10px;align-items:center}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ch h2{font-size:28px;line-height:36px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;color:var(--ink2);font-weight:700}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.ptab th{background:var(--glass-lo);border-bottom:0;font-size:15px}
+.ptab th:first-child{border-radius:10px 0 0 10px}.ptab th:last-child{border-radius:0 10px 10px 0}
+.ptab td{padding:16px 12px;font-size:18px;vertical-align:middle}
+.ptab td.pm{color:var(--pri);font-weight:800;font-size:20px}
+.ptab td.mk{font-weight:700}
+.ptab td .small{font-size:13px;font-weight:400}
+.ptab tr.nc td{opacity:.6}
+.vb{display:grid;gap:8px;margin-top:18px}
+.vb .hd{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;color:var(--ink2)}
+.vb .hd b{font-size:24px;color:var(--ink)}
+.vb .tr{height:16px;border-radius:99px;background:light-dark(rgba(18,47,43,.08),rgba(255,255,255,.08));box-shadow:inset 0 2px 3px var(--shc2);overflow:hidden}
+.vb .tr i{display:block;height:100%;border-radius:99px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.35);animation:grow 1.2s var(--spring) both}
+@keyframes grow{from{width:0}}
+.gapbox{margin-top:22px;padding:18px;border-radius:14px;font-weight:700;font-size:18px;text-align:center;background:light-dark(rgba(255,245,224,.8),rgba(58,42,10,.6));color:var(--warn);border:1px solid light-dark(rgba(131,70,3,.15),rgba(255,203,120,.2));box-shadow:0 3px 0 light-dark(rgba(131,70,3,.12),rgba(0,0,0,.3))}
+.gapbox.eq{background:var(--okbg);color:var(--ok)}
+.offer{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:center;margin-top:24px;padding:24px 28px;border-radius:20px;background:light-dark(rgba(236,245,238,.7),rgba(15,58,38,.55));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hl),0 18px 40px var(--shc)}
+.offer .og{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 40px;align-items:baseline}
+.offer .t{color:var(--pri);font-size:26px;font-weight:700}
+.offer .r{font-size:30px;font-weight:800}
+.offer .n{font-size:22px;font-weight:600}
+.chart{width:100%;height:270px;display:block;overflow:visible}
+.chart text{font:13px var(--font);fill:var(--ink2)}
+.chart .lab{font-weight:700;font-size:13px}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:14px;margin-top:12px}
+.meta dt{color:var(--ink2)}.meta dd{margin:0;font-weight:600}
+
+/* ---------- balance page ---------- */
+.scale{width:100%;max-width:640px;display:block;margin:0 auto;transform:perspective(900px) rotateX(8deg);filter:drop-shadow(0 18px 18px var(--shc2))}
+#beam{transform-box:view-box;transform-origin:300px 150px;transition:transform 1.5s var(--spring)}
+.drop{animation:drop 1.1s cubic-bezier(.3,1.4,.6,1) both;transform-box:fill-box}
+@keyframes drop{0%{transform:translateY(-190px) rotate(-25deg);opacity:0}60%{opacity:1}100%{transform:none}}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;text-align:center}
+.vs .d{color:var(--dem)}.vs .s{color:var(--sup)}
+.vs .x{font-weight:900;font-size:22px;padding-bottom:16px;color:var(--ink2)}
+.say{font-weight:700;font-size:clamp(18px,2vw,24px);line-height:1.25;margin:16px 0 4px}
+.bars{display:grid;gap:12px;margin-top:10px}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 80px;gap:10px;align-items:center;font-weight:600}
+.bar .tr{height:30px;border-left:3px solid var(--ink);position:relative}
+.bar .tr b{position:absolute;inset:3px auto 3px 0;border-radius:0 8px 8px 0;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.3);transition:width 1.2s var(--spring)}
+.mini{cursor:pointer;text-align:left;padding:0 10px}
+.mini.on{outline:3px solid var(--gold);outline-offset:3px}
+/* extruded numbers */
+.vs .big,.kpi .big{text-shadow:1px 1px 0 var(--slab),2px 2px 0 var(--slab),3px 3px 0 var(--slab),4px 4px 0 var(--slab),8px 10px 16px var(--shc)}
+.kpi .big{font-size:clamp(30px,3.4vw,46px)}
+
+/* ---------- lists, offers, admin ---------- */
+.lot{display:grid;gap:8px;border-left:8px solid var(--c,var(--sup))}
+.lot .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.cmp{display:grid;gap:12px}
+.cr{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr)) minmax(110px,1fr) minmax(0,1.1fr);gap:10px;align-items:center;padding:12px;border-radius:16px;border:1px solid var(--edge);background:var(--glass)}
+.cr.hd{backdrop-filter:none;-webkit-backdrop-filter:none}
+.cr.best{background:light-dark(rgba(236,245,238,.85),rgba(15,58,38,.6));border-color:var(--ok);box-shadow:0 4px 0 light-dark(rgba(0,99,73,.25),rgba(62,213,152,.25)),0 14px 28px var(--shc)}
+.cr .lab{font-weight:700}
+.cr .k{display:none;font-size:13px;color:var(--ink2)}
+.q{display:grid;gap:10px}
+.qi{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 14px;border:1px solid var(--gedge);border-radius:16px;background:var(--gface);box-shadow:var(--gsh)}
+.log{font-size:14px;display:grid;gap:6px;max-height:340px;overflow:auto}
+.log div{padding:8px 10px;border-left:4px solid var(--gold);background:var(--glass-lo);border-radius:0 10px 10px 0}
+pre{background:var(--glass-lo);border:1px solid var(--edge);border-radius:14px;padding:14px;font-size:13px;max-height:300px;overflow:auto;white-space:pre}
+.ids{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.id{cursor:pointer;text-align:left;display:grid;gap:6px;color:var(--ink)}
+.id.on{background:var(--gtint2),var(--gface);color:var(--ink);box-shadow:var(--gsh-on)}
+.id .av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;border:2.5px solid #122F2B;color:#122F2B;box-shadow:0 4px 0 rgba(18,47,43,.35),0 10px 18px var(--shc);transition:transform .7s var(--spring)}
+
+/* ---------- dialog + toast ---------- */
+.mod{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(6,16,13,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);perspective:1200px}
+.mod[hidden]{display:none}
+.mod .card{background:var(--glass-hi)!important;width:min(640px,100%);max-height:92vh;overflow:auto;background:var(--glass-hi);border-radius:24px;transform-origin:50% 0;animation:swing .55s var(--spring) both}
+@keyframes swing{from{opacity:0;transform:rotateX(-22deg) translateY(-24px) scale(.96)}}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;background:light-dark(rgba(18,47,43,.9),rgba(236,243,228,.92));color:light-dark(#fff,#122F2B);backdrop-filter:var(--blur);padding:12px 18px;border-radius:14px;font-weight:600;box-shadow:0 4px 0 rgba(0,0,0,.25),0 14px 30px rgba(0,0,0,.25);max-width:min(560px,92vw);animation:toast .45s var(--spring)}
+@keyframes toast{from{opacity:0;transform:translateX(-50%) perspective(600px) rotateX(60deg) translateY(20px)}}
+
+/* ---------- 3D page reveal (route changes only) ---------- */
+.rv-on main .rv{opacity:0;transform:perspective(1200px) rotateX(9deg) translateY(34px) scale(.98);transform-origin:50% 0}
+.rv-on main .rv.in{opacity:1;transform:none;transition:opacity .6s var(--ease),transform .8s var(--spring)}
+
+/* ---------- pointer-only hover depth ---------- */
+@media (hover:hover) and (pointer:fine){
+ main .card,main .offer{transform-style:preserve-3d;will-change:transform}
+ main .card.t3d,main .offer.t3d{transition:transform .08s linear,box-shadow .3s ease!important;box-shadow:inset 0 1px 0 var(--hl),0 4px 10px var(--shc2),0 34px 60px var(--shc)}
+ main .card::after,main .offer::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(440px circle at var(--mx,50%) var(--my,50%),light-dark(rgba(255,255,255,.55),rgba(255,255,255,.10)),transparent 60%)}
+ main .card.t3d::after,main .offer.t3d::after{opacity:1}
+ .btn:not([disabled]):hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--e),0 16px 28px var(--shc);filter:brightness(1.05)}
+ .btn:not([disabled]):active{transform:translateY(3px);box-shadow:0 1px 0 var(--e),0 4px 10px var(--shc)}
+ .btn.alt:not([disabled]):hover{background:var(--gtint),var(--gface)}
+ .kp:hover{background:var(--gtint),var(--glass-hi)}
+ .id:hover:not(.on){background:var(--gtint),var(--gface)}
+ .sel:hover,.inp:hover:not(:focus){background:var(--gtint),var(--gface)}
+ .chip:hover,.ub:hover{transform:translateY(-2px);background:var(--gtint),var(--gface);box-shadow:var(--gsh-on)}
+ .seg button:hover:not(.on){background:var(--gtint)}
+ nav.top a:hover{transform:translateY(-2px)}
+ .tb:hover,.demo:hover{transform:translateY(-2px)}
+ .brand:hover svg{transform:rotateY(180deg)}
+ .kp:hover{transform:translateY(-5px) rotateX(8deg);box-shadow:0 1px 0 var(--slab),0 2px 0 var(--slab),0 3px 0 var(--slab),0 4px 0 var(--slab),0 5px 0 var(--slab),0 6px 0 var(--slab),0 7px 0 var(--slab),0 26px 34px var(--shc)}
+ .ptab tbody tr{transition:transform .2s var(--ease),box-shadow .2s,background .2s}
+ .ptab tbody tr:hover{transform:perspective(800px) translateZ(16px);background:var(--glass-hi);box-shadow:0 10px 22px var(--shc2)}
+ .qi,.cr:not(.hd){transition:transform .25s var(--ease),box-shadow .25s}
+ .qi:hover,.cr:not(.hd):hover{transform:perspective(700px) translateY(-3px) rotateX(4deg);background:var(--gtint),var(--gface);box-shadow:var(--gsh-on)}
+ .vb .tr{transition:transform .3s var(--ease)}
+ .vb:hover .tr{transform:perspective(400px) rotateX(22deg) scaleY(1.3)}
+ .id:hover .av{transform:rotateY(360deg) translateZ(20px)}
+  }
+
+/* ---------- responsive (BRD 05: 320–599 / 600–1023 / 1024+) ---------- */
+@media(max-width:1279px){nav.top a{padding:0 9px;font-size:15px}.topin{gap:8px 16px}}
+@media(max-width:1023px){
+ .g75,.hero3d{grid-template-columns:minmax(0,1fr)}
+ .fbar{grid-template-columns:repeat(2,minmax(0,1fr))}.fbar .fact{grid-column:1/-1}
+ main{padding-bottom:120px}
+ nav.top{display:none}
+ .util .clock{margin-left:0}
+ .ub .lbl{display:none}
+ .toast{bottom:100px}
+ .bnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:var(--gut);right:var(--gut);bottom:10px;z-index:40;padding:6px;border-radius:20px;background:var(--glass-hi);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:0 4px 0 var(--shc2),0 16px 36px var(--shc)}
+ .bnav a{display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:52px;text-decoration:none;font-size:12.5px;font-weight:700;border-radius:14px;text-align:center;line-height:1.2;transition:transform .2s var(--ease)}
+ .bnav a.act{background:var(--gtint2),var(--gface);color:var(--ink);box-shadow:var(--gsh-on);transform:translateY(-3px)}
+ .bnav svg{width:22px;height:22px}
+ .bnav a.act svg{color:var(--pri)}
+ .bnav a:hover:not(.act){background:var(--gtint)}
+}
+@media(max-width:760px){.offer,.offer .og{grid-template-columns:minmax(0,1fr)}.cr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cr .lab{grid-column:1/-1}.cr .k{display:block}.cr.hd{display:none}}
+@media(max-width:599px){
+ h1{font-size:24px;line-height:32px}
+ .topin{min-height:60px;gap:4px 8px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+ .brand{flex:1 1 auto;min-width:0}.brand b{font-size:19px}.brand svg{width:30px;height:30px}
+ .hr{margin-left:auto;gap:6px}.tb{padding:0 8px;font-size:15px}.demo{padding:0 10px;font-size:13px;letter-spacing:.02em}
+ .util{gap:6px}.util .clock{flex-basis:100%}
+ .fbar{grid-template-columns:minmax(0,1fr)}
+ .hero3d{border-radius:22px}
+ .stage{height:290px;margin-top:8px}.stage:not(.sm) .orbit{scale:.8;transform-origin:50% 100%}.legend3d{margin-top:22px}.world{--w:44px;--d:44px}.grp{gap:12px}.cub em{font-size:13px}
+ .stage.sm .world{--w:26px;--d:26px}.stage.sm .cub s{display:none}.stage.sm .grp{gap:6px}
+ .kp{min-width:0;flex:1 1 40%}
+ table{font-size:13px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}
+ .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}
+ .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2)}
+ .stack td:empty{display:none}
+ .bar{grid-template-columns:80px minmax(0,1fr) 64px}
+ .mini{border:0;background:none;padding:0;min-height:44px}.mini.on{outline:0;text-decoration:underline 3px var(--gold)}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ :root{--glass:light-dark(rgba(255,255,255,.93),rgba(16,34,29,.95));--glass-hi:light-dark(#fff,#12261F);--glass-lo:light-dark(rgba(255,255,255,.85),rgba(20,40,34,.9))}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.bgfx{transform:none}}
+.mchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.mchips .chip{min-height:44px;padding:0 12px;font-size:14px}
+.mchips .chip b{font-weight:700}
+.chips10{display:flex;flex-wrap:wrap;gap:8px}
+.cub.top .tp{background:linear-gradient(135deg,#FFE29A,var(--gold) 55%,var(--gold-d))}
+.cub.top .sh{background:radial-gradient(closest-side,rgba(246,196,93,.55),transparent);filter:blur(8px)}
+.cub.top em{background:linear-gradient(180deg,#FFD57A,var(--gold));color:#122F2B;border-color:transparent;box-shadow:0 3px 0 var(--gold-d),0 8px 18px rgba(246,196,93,.35)}
+.cub .bdg{position:absolute;left:50%;bottom:calc(100% + var(--d) * .62 + 34px);transform:translateX(-50%) translateZ(calc(var(--d) / 2));white-space:nowrap;font-size:12px;font-weight:800;letter-spacing:.02em;color:light-dark(#8A5A00,var(--gold));pointer-events:none;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{translate:0 -4px}}
+.mapscroll{max-height:380px;overflow:auto}
+@media(max-width:599px){.stage:not(.sm) .grp:nth-child(n+5){display:none}.gc{font-size:11px}}
+.stage .orbit,.stage .world,.stage .floor,.stage .bars3d,.stage .grp,.cub .sh,.cub em,.cub s,.stage .gc{pointer-events:none}
+.stage a.gc{pointer-events:auto}
+.cub .fr,.cub .sd,.cub .tp{pointer-events:auto;cursor:pointer;transition:filter .25s var(--ease)}
+.cub{transform-origin:50% 100%;transition:scale .3s var(--spring),translate .3s var(--spring)}
+.cub em{transition:background .25s,color .25s,translate .3s var(--spring)}
+@media (hover:hover) and (pointer:fine){
+ .cub:hover{scale:1.07;translate:0 -6px}
+ .cub:hover .fr,.cub:hover .sd,.cub:hover .tp{filter:brightness(.8) saturate(1.2)}
+ .cub:hover em{background:var(--c);color:#fff;border-color:transparent;translate:0 -6px}
+ .cub:hover .sh{opacity:.6}
+}
+
+/* green glass glow rising from the bottom of panels on hover */
+.card::before,.offer::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s var(--ease);background:linear-gradient(0deg,light-dark(rgba(0,150,100,.12),rgba(62,213,152,.12)),transparent 42%);box-shadow:inset 0 -2px 0 var(--gline)}
+@media (hover:hover) and (pointer:fine){.card:hover::before,.offer:hover::before{opacity:1}.mod .card:hover::before{opacity:0}}
+.inp:focus{box-shadow:inset 0 2px 4px var(--shc2),0 0 0 3px light-dark(rgba(0,150,100,.18),rgba(62,213,152,.2))}
+
+/* ---- production pass: 3D tags, dropdowns, touch targets, tablet layouts ---- */
+.cub em{display:grid;justify-items:center;line-height:1.15;padding:5px 10px 6px}
+.cub em small{font-size:11px;font-weight:700;color:var(--ink2);letter-spacing:.01em}
+.cub.top em small{color:#3D2A00}
+.cub:hover em small{color:inherit;opacity:.85}
+.stage:not(.sm) .cub .bdg{bottom:calc(100% + var(--d) * .62 + 50px)}
+.stage:not(.sm){height:340px}
+.stage:not(.sm)+.legend3d{margin-top:58px}
+.stage:not(.sm) .floor{left:-2%;right:-2%}
+select.inp,select.ub,select.sel{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%237C918B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),var(--gface);background-repeat:no-repeat;background-position:right 12px center,0 0;background-size:16px 16px,100% 100%;text-overflow:ellipsis}
+@media (hover:hover) and (pointer:fine){select.inp:hover,select.ub:hover{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%237C918B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),var(--gtint),var(--gface)}}
+select.inp option,select.ub option{background:light-dark(#fff,#10201b);color:var(--ink)}
+.seg button{min-height:44px}
+.seg{flex-wrap:wrap}
+.btn.sm{min-height:44px;min-width:44px}
+.rv-on main .rv{transform:perspective(1200px) rotateX(7deg) translateY(28px) scale(.96)}
+.fbar label.f,.fgrid label.f{min-width:0}
+.fbar .inp{width:100%}
+@media(min-width:600px) and (max-width:1023px){
+ .fbar{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.7fr)}
+ .fbar>label:nth-of-type(4){grid-column:span 2}
+ .fbar .fact{grid-column:auto}
+}
+.fbar .fact .btn:not(.sm){flex:1 1 auto;white-space:nowrap}
+.mapscroll td,.mapscroll th{white-space:nowrap}
+input[type=file].inp{padding:6px;min-height:48px;cursor:pointer;font-size:14px;color:var(--ink2)}
+input[type=file].inp::file-selector-button{margin-right:10px;min-height:34px;padding:0 14px;border:1px solid var(--gedge);border-radius:9px;background:var(--gtint),var(--gface);color:var(--pri);font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:599px){
+ .util{gap:8px}
+ .util>select,.util>label:has(select){flex:1 1 100%}
+ .util>select{width:100%}
+ .util .ub:not(.ic){flex:1 1 auto;justify-content:center}
+}
+/* dropdown arrow: one arrow only, in every state */
+select.inp,select.ub,select.sel,select.inp:hover,select.ub:hover,select.sel:hover,select.inp:focus,select.ub:focus,select.sel:focus{background-repeat:no-repeat!important;background-position:right 12px center,0 0,0 0!important;background-size:16px 16px,100% 100%,100% 100%!important}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+ <header class="top">
+  <div class="topin" id="top"></div>
+ </header>
+ <div class="util" id="util"></div>
+ <div class="tick" id="tick" aria-label="Market price ticker"></div>
+ <main id="main" tabindex="-1">Loading demo…</main>
+</div>
+<nav class="bnav" id="bnav" aria-label="Quick"></nav>
+<div class="mod" id="mod" hidden role="dialog" aria-modal="true" aria-labelledby="mt"><div class="card" id="modc"></div></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<script>
+{
+const NOW='2026-12-15T10:00',TODAY='2026-12-15',KEY='shivar-demo-v3',TKEY='shivar-theme';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Marathi dictionary (English text is the key) ---------- */
+const T={
+'Market prices':'बाजारभाव','Balance':'मागणी-पुरवठा','Sign in':'साइन इन','List produce':'शेतमाल नोंदवा','My lots':'माझे लॉट','Buy':'खरेदी','Offers':'ऑफर','GP desk':'ग्रामपंचायत कक्ष','Admin':'प्रशासन','Account':'खाते','Prices':'भाव',
+'Demand':'मागणी','Supply':'पुरवठा','Gap':'फरक','Sold':'विकले','q':'क्विंटल','Demand & supply':'मागणी आणि पुरवठा','My listings':'माझ्या नोंदी','APMC prices':'बाजार समिती भाव','Village balance':'गावातील मागणी-पुरवठा','Buyer demand':'खरेदीदारांची मागणी','Listed supply':'नोंदवलेला पुरवठा','My offer':'माझी ऑफर','Compare proceeds':'उत्पन्नाची तुलना करा','Crop and variety':'पीक व वाण','Freshness':'ताजेपणा','Market':'बाजार समिती','kg':'किलो','Visitor':'अभ्यागत','Farmer':'शेतकरी','Verified buyer':'प्रमाणित खरेदीदार','GP operator':'ग्रामपंचायत ऑपरेटर','Project admin':'प्रकल्प प्रशासक',
+'Simulated data':'नमुना माहिती','Demo clock':'डेमो घड्याळ','Village':'गाव','Crop':'पीक','Grade':'प्रत','Trading day':'व्यवहार दिवस','Online':'ऑनलाइन','Offline':'ऑफलाइन','Reset demo':'डेमो रीसेट','Light':'प्रकाश','Dark':'गडद',
+'Red onion':'लाल कांदा','Tomato':'टोमॅटो','Yellow maize':'पिवळा मका','Pimpali':'पिंपळी','Dorlewadi':'डोर्लेवाडी','Baramati APMC':'बारामती बाजार समिती','Pune APMC':'पुणे बाजार समिती',
+'Modal price':'सरासरी भाव','per quintal':'प्रति क्विंटल','Min':'किमान','Max':'कमाल','Source':'स्रोत','Trade date':'व्यवहार दिनांक','Last checked':'शेवटची तपासणी','fresh':'ताजा','delayed':'उशिरा','unavailable':'उपलब्ध नाही','closed':'बंद',
+'Not comparable':'तुलना करता येत नाही','Price unavailable':'भाव उपलब्ध नाही','7 days':'७ दिवस','30 days':'३० दिवस','Show table':'तक्ता दाखवा','Show chart':'आलेख दाखवा','Date':'दिनांक','Trend of modal price':'सरासरी भावाचा कल',
+'Reference only. A rate carries no guarantee of sale.':'केवळ संदर्भ. भावाने विक्रीची हमी मिळत नाही.',
+'Offline, showing saved data':'ऑफलाइन, जतन केलेली माहिती दाखवत आहे','No matching records':'जुळणारी नोंद नाही','Portal activity only. Figures count open, unexpired listings and buyer requests.':'फक्त पोर्टलवरील हालचाल. उघड्या, मुदत न संपलेल्या नोंदी व खरेदी मागण्या मोजल्या आहेत.',
+'Save draft':'मसुदा जतन करा','Review':'तपासा','Publish':'प्रकाशित करा','Quantity':'प्रमाण','Unit':'एकक','Available day':'उपलब्ध दिवस','Expiry time':'मुदत वेळ','Asking price (optional)':'अपेक्षित भाव (ऐच्छिक)','Notes (optional)':'टीप (ऐच्छिक)','Photo (optional)':'फोटो (ऐच्छिक)',
+'Reference price':'संदर्भ भाव','Preview':'पूर्वावलोकन','Cancel':'रद्द','Close':'बंद करा','Confirm':'खात्री करा','Withdraw':'मागे घ्या','Edit':'बदला','Decline':'नाकारा','Record sale':'विक्री नोंदवा','Send quote':'दर पाठवा','Copy':'कॉपी',
+'Today':'आज','Tomorrow':'उद्या','Status':'स्थिती','All':'सर्व','open':'उघडा','draft':'मसुदा','pending':'प्रलंबित','withdrawn':'मागे घेतला','sold':'विकला','expired':'मुदत संपली','declined':'नाकारले','used':'वापरले','superseded':'बदलले','hidden':'लपवले','verified':'प्रमाणित','rejected':'नाकारले',
+'Rate':'दर','Gross':'एकूण','Costs':'खर्च','Estimated net':'अंदाजे निव्वळ','Language':'भाषा','Sign out':'साइन आउट','Help':'मदत','Export':'निर्यात','Approve':'मंजूर','Reject':'नाकारा','Hide':'लपवा','Restore':'पुन्हा दाखवा','Reason':'कारण',
+'Phone verification':'फोन पडताळणी','Choose a test identity':'चाचणी ओळख निवडा','Verification code':'पडताळणी कोड','I accept the demo terms and privacy notice':'मी डेमो अटी व गोपनीयता सूचना स्वीकारतो/स्वीकारते','Continue':'पुढे',
+'Access denied':'प्रवेश नाकारला','Open lots':'उघडे लॉट','My requests':'माझ्या मागण्या','Buyer quotes':'खरेदीदारांचे दर','Compare what you keep':'हातात किती राहील याची तुलना',
+'Farm pickup':'शेतावरून उचल','Delivered to market':'बाजारात पोहोच','Pickup':'उचल','Expires':'मुदत','Seller costs':'विक्रेत्याचा खर्च','Fill demo costs':'नमुना खर्च भरा',
+'Registration coverage':'नोंदणी व्याप्ती','Registered buyers':'नोंदणीकृत खरेदीदार','Volume sold':'विक्री प्रमाण','Realised price':'मिळालेला भाव','Feed health':'माहिती स्रोत स्थिती',
+'Buyer applications':'खरेदीदार अर्ज','Flagged lots':'तक्रार केलेले लॉट','Assist a farmer':'शेतकऱ्याला मदत करा','Audit history':'लेखापरीक्षण इतिहास','Role grants':'भूमिका','Crop and market mapping':'पीक व बाजार जोडणी','Import batches':'आयात बॅच','Quarantined rows':'वेगळ्या ठेवलेल्या ओळी',
+'Saved drafts':'जतन मसुदे','Sync status':'सिंक स्थिती','Consent':'संमती','Theme':'थीम','Shared device sign out':'सामायिक उपकरण साइन आउट',
+'Soybean':'सोयाबीन','Wheat':'गहू','Jowar':'ज्वारी','Chickpea':'हरभरा','Potato':'बटाटा','Pomegranate':'डाळिंब','Green chilli':'हिरवी मिरची',
+'Katewadi':'काटेवाडी','Malegaon Bk':'माळेगाव बु.','Supe':'सुपे','Morgaon':'मोरगाव',
+'Lasalgaon APMC':'लासलगाव बाजार समिती','Satara APMC':'सातारा बाजार समिती','Solapur APMC':'सोलापूर बाजार समिती','Ahilyanagar APMC':'अहिल्यानगर बाजार समिती','Vashi APMC (Mumbai)':'वाशी बाजार समिती (मुंबई)',
+'Markets':'बाजार','Top markets by modal price':'सरासरी भावानुसार आघाडीचे बाजार','Markets on chart':'आलेखावरील बाजार'
+};
+let S;
+const t=k=>(S&&S.lang==='mr'&&T[k])||k;
+const L=(en,mr)=>S.lang==='mr'?mr:en;
+const DV='०१२३४५६७८९';
+const dig=s=>S.lang==='mr'?String(s).replace(/[0-9]/g,d=>DV[d]):String(s);
+const nf=(n,md=2)=>dig(new Intl.NumberFormat('en-IN',{maximumFractionDigits:md}).format(n));
+const rs=n=>n==null?'—':'₹'+nf(n);
+const qq=kg=>nf(kg/100,4)+' '+t('q');
+const norm=s=>String(s??'').replace(/[०-९]/g,d=>DV.indexOf(d)).replace(/,/g,'').trim();
+const MON={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mr:['जाने','फेब्रु','मार्च','एप्रि','मे','जून','जुलै','ऑग','सप्टें','ऑक्टो','नोव्हें','डिसें']};
+const WD={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],mr:['रवि','सोम','मंगळ','बुध','गुरु','शुक्र','शनि']};
+const dl=d=>{const[y,m,dd]=d.split('-');return dig(+dd)+' '+MON[S.lang][m-1]};
+const wd=d=>new Date(d+'T12:00:00Z').getUTCDay();
+const addD=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.getUTCFullYear()+'-'+String(x.getUTCMonth()+1).padStart(2,'0')+'-'+String(x.getUTCDate()).padStart(2,'0')};
+const tm=s=>dig(s.slice(11,16));
+
+const PR={ON:{en:'Red onion',c:'#C8285F',k:'ONION:RED'},TO:{en:'Tomato',c:'#E5533D',k:'TOMATO:LOCAL'},MZ:{en:'Yellow maize',c:'#E3A21A',k:'MAIZE:YELLOW'},
+ SB:{en:'Soybean',c:'#9C7A3C',k:'SOYBEAN:YELLOW'},WH:{en:'Wheat',c:'#C9A227',k:'WHEAT:LOKWAN'},JW:{en:'Jowar',c:'#B08D57',k:'JOWAR:WHITE'},CP:{en:'Chickpea',c:'#A0612B',k:'GRAM:DESI'},
+ PT:{en:'Potato',c:'#8D6E63',k:'POTATO:JYOTI'},PG:{en:'Pomegranate',c:'#B3123E',k:'POMEGRANATE:BHAGWA'},GC:{en:'Green chilli',c:'#2E9E44',k:'CHILLI:GREEN'}};
+const GPS={PIM:'Pimpali',DOR:'Dorlewadi',KAT:'Katewadi',MAL:'Malegaon Bk',SUP:'Supe',MOR:'Morgaon'};
+const MK={BAR:'Baramati APMC',PUN:'Pune APMC',LSL:'Lasalgaon APMC',SAT:'Satara APMC',SOL:'Solapur APMC',AHM:'Ahilyanagar APMC',VSH:'Vashi APMC (Mumbai)'};
+const CROPS=Object.keys(PR),MKS=Object.keys(MK);
+const MCOL={BAR:'var(--m1)',PUN:'var(--m2)',LSL:'#7B5BD6',SAT:'#0F8A8A',SOL:'#C27C0E',AHM:'#3A7BD5',VSH:'#2E9E44'};
+const COST={BAR:600,PUN:1680,LSL:2900,SAT:1500,SOL:2100,AHM:1900,VSH:3400};
+const mkShort=m=>t(MK[m]).replace(' APMC','').replace(' बाजार समिती','');
+const pn=c=>t(PR[c].en);
+const USERS={
+ F01:{role:'farmer',en:'Sunita Pawar',mr:'सुनीता पवार',ph:'+91 98✱✱✱✱ 0421',gps:['PIM'],c:'#5FE08F'},
+ B01:{role:'buyer',en:'Shree Ganesh Traders',mr:'श्री गणेश ट्रेडर्स',ph:'+91 97✱✱✱✱ 1180',gps:['PIM','DOR','KAT','MAL'],c:'#6CB8FF'},
+ B02:{role:'buyer',en:'Baramati Fresh Co.',mr:'बारामती फ्रेश कं.',ph:'+91 90✱✱✱✱ 7712',gps:['PIM','DOR','SUP','MOR'],c:'#8FD3FF'},
+ O01:{role:'gp',en:'Rahul Kadam',mr:'राहुल कदम',ph:'+91 94✱✱✱✱ 3305',gps:['PIM'],c:'#F6C45D'},
+ O02:{role:'gp',en:'Swati Deshmukh',mr:'स्वाती देशमुख',ph:'+91 93✱✱✱✱ 4418',gps:['PIM'],c:'#FFD57A'},
+ A01:{role:'admin',en:'Meera Joshi',mr:'मीरा जोशी',ph:'+91 99✱✱✱✱ 6620',gps:['PIM','DOR','KAT','MAL','SUP','MOR'],c:'#FF6E99'}};
+const FARM={F02:['Ganesh Jagtap','गणेश जगताप'],F03:['Anita More','अनिता मोरे'],F04:['Vijay Shinde','विजय शिंदे'],F05:['Lata Gaikwad','लता गायकवाड'],F06:['Sachin Bhosale','सचिन भोसले'],F07:['Kavita Jadhav','कविता जाधव'],F08:['Dattatray Kale','दत्तात्रय काळे'],F09:['Pooja Nimbalkar','पूजा निंबाळकर']};
+const un=id=>USERS[id]?L(USERS[id].en,USERS[id].mr):FARM[id]?L(...FARM[id]):id;
+const ROLE={visitor:'Visitor',farmer:'Farmer',buyer:'Verified buyer',gp:'GP operator',admin:'Project admin'};
+
+/* ---------- simulated APMC feed: 7 markets x 10 crops x 30 days (+ grade B onion). Blank = crop not traded there ---------- */
+const BASE={ON:{BAR:2200,PUN:2350,LSL:2300,SAT:2250,SOL:2100,AHM:2180,VSH:2320},TO:{BAR:1450,PUN:1600,SAT:1380,SOL:1300,AHM:1420,VSH:1750},
+ MZ:{BAR:2050,PUN:2120,LSL:2010,SOL:2080,AHM:2030},SB:{BAR:4550,LSL:4480,SOL:4600,AHM:4520},WH:{BAR:2850,PUN:3050,SOL:2900,AHM:2800,VSH:3150},
+ JW:{BAR:3400,PUN:3700,SAT:3450,SOL:3550,AHM:3300},CP:{BAR:5600,PUN:5800,LSL:5500,SOL:5700,AHM:5550},PT:{PUN:1900,LSL:1800,SAT:1750,AHM:1850,VSH:2100},
+ PG:{BAR:9500,PUN:11000,SOL:10500,AHM:9800,VSH:12500},GC:{BAR:3000,PUN:3200,SAT:2900,VSH:3600}};
+const PRICES=[];
+const r10=x=>Math.round(x/10)*10;
+for(const c in BASE)for(const m in BASE[c]){const b=BASE[c][m],sd=c.charCodeAt(0)*.7+m.charCodeAt(1)*.3;
+ for(let i=29;i>=0;i--){const d=addD(TODAY,-i);
+  if(i>=7&&wd(d)===0){PRICES.push({c,m,g:'A',d,closed:1});continue}
+  if(i===18&&m==='PUN'&&c==='TO'){PRICES.push({c,m,g:'A',d,missing:1});continue}
+  const mod=i===0?b:r10(b*(1+Math.sin(i*1.1+sd)*.05+Math.cos(i*.31+sd)*.035+i*.0025));
+  PRICES.push({c,m,g:'A',d,min:r10(mod*.9),mod,max:r10(mod*1.09),src:m+'-'+d.slice(5).replace('-','')+'-'+c});}}
+for(const[m,b0]of[['PUN',1780],['LSL',1850]])for(let i=6;i>=0;i--){const d=addD(TODAY,-i),mod=i===0?b0:r10(b0*(1+Math.sin(i*1.7+b0)*.05));PRICES.push({c:'ON',m,g:'B',d,min:r10(mod*.9),mod,max:r10(mod*1.08),src:m+'-'+d.slice(5).replace('-','')+'-ONB'})}
+/* BRD design values for 15 Dec 2026, Grade A red onion */
+for(const p of PRICES)if(p.c==='ON'&&p.g==='A'&&p.d===TODAY){if(p.m==='BAR'){p.min=2000;p.max=2400}else if(p.m==='PUN'){p.min=2150;p.max=2550}}
+const price=(c,m,g,d)=>PRICES.find(p=>p.c===c&&p.m===m&&p.g===g&&p.d===d);
+const ref=(c,m,d=TODAY)=>{const p=price(c,m,'A',d);return p&&p.mod||null};
+const mkFor=c=>MKS.filter(m=>BASE[c]&&BASE[c][m]);
+const refMk=c=>{const ms=mkFor(c);return ms.includes('BAR')?'BAR':ms[0]};
+/* extra seed rows: [village, crop, supply q, demand q, note] */
+const MORE=[['PIM','SB',25,40,'Cleaned, 60 kg bags'],['PIM','WH',12,10,'Lokwan, sun-dried'],['PIM','CP',8,15,''],['PIM','PG',6,9,'Bhagwa, export size'],['PIM','GC',0,5,''],
+ ['DOR','SB',30,20,''],['DOR','JW',14,18,'Maldandi jowar'],['DOR','PT',10,12,''],['DOR','GC',4,0,'Picked this morning'],
+ ['KAT','ON',22,30,'Stored onion, 50 kg bags'],['KAT','SB',40,35,''],['KAT','WH',18,12,''],['KAT','PG',12,20,'Grade A arils'],
+ ['MAL','ON',15,10,''],['MAL','TO',18,22,'Crates ready by 11:00'],['MAL','MZ',26,30,'Moisture under 14%'],['MAL','CP',10,14,''],
+ ['SUP','ON',28,24,''],['SUP','JW',20,26,''],['SUP','CP',12,10,'Kabuli and desi mixed lot'],['SUP','PT',8,14,''],
+ ['MOR','ON',10,18,''],['MOR','TO',12,9,''],['MOR','MZ',20,16,''],['MOR','GC',6,10,'']];
+const OWN={PIM:['F02','F03'],DOR:['F04','F05'],KAT:['F06'],MAL:['F07'],SUP:['F08'],MOR:['F09']};
+function moreSeed(lots,reqs){let li=9,ri=9;const pad=n=>String(n).padStart(2,'0');
+ MORE.forEach(([gp,pr,sq,dq,note],i)=>{const o=OWN[gp];
+  if(sq){const a=Math.ceil(sq*.6),parts=sq>12&&o.length>1?[a,sq-a]:[sq];parts.forEach((q,j)=>lots.push({id:'L'+pad(li++),gp,pr,day:TODAY,total:q*100,open:q*100,st:'open',own:o[j%o.length],act:o[j%o.length],exp:EOD,ask:i%3?null:r10((ref(pr,refMk(pr))||2000)*1.02),notes:j?'':note}))}
+  if(dq){const by=USERS.B01.gps.includes(gp)&&(i%2||!USERS.B02.gps.includes(gp))?'B01':'B02';reqs.push({id:'R'+pad(ri++),gp,pr,day:TODAY,total:dq*100,open:dq*100,st:'open',own:by,exp:i%4?EOD:TODAY+'T19:00',tgt:i%3?null:r10((ref(pr,refMk(pr))||2000)*.98)})}});
+ /* tomorrow's board */
+ [['PIM','ON',9,14],['KAT','ON',12,6],['SUP','JW',8,12],['MAL','TO',10,10]].forEach(([gp,pr,sq,dq])=>{const o=OWN[gp];const d=addD(TODAY,1);
+  lots.push({id:'L'+pad(li++),gp,pr,day:d,total:sq*100,open:sq*100,st:'open',own:o[0],act:o[0],exp:d+'T23:59',ask:null,notes:''});
+  reqs.push({id:'R'+pad(ri++),gp,pr,day:d,total:dq*100,open:dq*100,st:'open',own:USERS.B01.gps.includes(gp)?'B01':'B02',exp:d+'T23:59',tgt:null})});
+ return{lots,reqs,nextL:li,nextR:ri}}
+
+const EOD=TODAY+'T23:59';
+const seed=()=>{const o=({lang:'mr',role:'visitor',user:null,gp:'PIM',crop:'ON',grade:'A',date:TODAY,range:7,tbl:0,bday:TODAY,bcrop:'ON',offline:false,lotf:'all',
+ lots:[
+  {id:'L01',gp:'PIM',pr:'ON',day:TODAY,total:1000,open:1000,st:'open',own:'F02',act:'F02',exp:EOD,ask:null,notes:'Dry, sorted, 50 kg bags'},
+  {id:'L02',gp:'PIM',pr:'ON',day:TODAY,total:800,open:800,st:'open',own:'F03',act:'F03',exp:EOD,ask:2250,notes:''},
+  {id:'L03',gp:'PIM',pr:'ON',day:TODAY,total:700,open:700,st:'withdrawn',own:'F02',act:'F02',exp:EOD,ask:null,notes:'',why:'Crop kept for storage'},
+  {id:'L04',gp:'PIM',pr:'TO',day:TODAY,total:2000,open:2000,st:'open',own:'F01',act:'F01',exp:EOD,ask:1500,notes:'Crates ready by 11:00'},
+  {id:'L05',gp:'PIM',pr:'MZ',day:TODAY,total:3000,open:3000,st:'open',own:'F03',act:'F03',exp:EOD,ask:null,notes:'Moisture under 14%'},
+  {id:'L06',gp:'DOR',pr:'ON',day:TODAY,total:2500,open:2500,st:'open',own:'F04',act:'F04',exp:EOD,ask:null,notes:''},
+  {id:'L07',gp:'DOR',pr:'TO',day:TODAY,total:1400,open:1400,st:'open',own:'F05',act:'F05',exp:EOD,ask:null,notes:''},
+  {id:'L08',gp:'DOR',pr:'MZ',day:TODAY,total:1600,open:1600,st:'open',own:'F05',act:'F05',exp:EOD,ask:2000,notes:''}],
+ reqs:[
+  {id:'R01',gp:'PIM',pr:'ON',day:TODAY,total:2400,open:2400,st:'open',own:'B01',exp:TODAY+'T18:00',tgt:2300},
+  {id:'R02',gp:'PIM',pr:'ON',day:TODAY,total:1800,open:1800,st:'open',own:'B02',exp:TODAY+'T20:00',tgt:null},
+  {id:'R03',gp:'PIM',pr:'ON',day:TODAY,total:1000,open:1000,st:'open',own:'B01',exp:TODAY+'T09:00',tgt:null},
+  {id:'R04',gp:'PIM',pr:'TO',day:TODAY,total:2000,open:2000,st:'open',own:'B02',exp:EOD,tgt:1500},
+  {id:'R05',gp:'PIM',pr:'MZ',day:TODAY,total:2200,open:2200,st:'open',own:'B01',exp:EOD,tgt:null},
+  {id:'R06',gp:'DOR',pr:'ON',day:TODAY,total:2000,open:2000,st:'open',own:'B01',exp:EOD,tgt:null},
+  {id:'R07',gp:'DOR',pr:'TO',day:TODAY,total:1800,open:1800,st:'open',own:'B02',exp:EOD,tgt:null},
+  {id:'R08',gp:'DOR',pr:'MZ',day:TODAY,total:2500,open:2500,st:'open',own:'B02',exp:EOD,tgt:null}],
+ quotes:[],sales:[],drafts:[],nextL:9,nextQ:1,nextS:1,nextR:9,nextD:1,
+ feeds:Object.fromEntries(MKS.map(m=>[m,{st:'fresh',chk:{BAR:'09:15',PUN:'09:15',LSL:'09:05',SAT:'09:20',SOL:'09:10',AHM:'09:25',VSH:'08:55'}[m]}])),
+ batches:MKS.map((m,i)=>({id:m+'-1215',m,sum:['9f3a…c21e','4be1…07d9','1c77…ae40','58d2…9b13','e04f…3c88','a921…5f02','7d6b…e1a9'][i],acc:PRICES.filter(p=>p.m===m&&p.d===TODAY&&p.mod).length,rej:0,t:{BAR:'09:15',PUN:'09:15',LSL:'09:05',SAT:'09:20',SOL:'09:10',AHM:'09:25',VSH:'08:55'}[m],note:''})),
+ quar:[],
+ apps:[{id:'B03',name:'Kisan Agro Mart',gp:'PIM',by:'O02',st:'pending',proof:'GST certificate (simulated)'},{id:'B04',name:'Sahyadri Agro Exports',gp:'KAT',by:'O01',st:'pending',proof:'APMC trader licence (simulated)'},{id:'B05',name:'Nira Valley Traders',gp:'SUP',by:'O02',st:'verified',proof:'GST certificate (simulated)'}],
+ flags:[{id:'FL1',lot:'L05',why:'Possible phone number in note',st:'open'}],
+ grants:[{u:'F01',role:'farmer',gp:'PIM'},{u:'B01',role:'buyer',gp:'PIM, DOR, KAT, MAL'},{u:'B02',role:'buyer',gp:'PIM, DOR, SUP, MOR'},{u:'O01',role:'gp',gp:'PIM'},{u:'O02',role:'gp',gp:'PIM'},{u:'A01',role:'admin',gp:'All'}],
+ audit:MKS.map(m=>({t:{BAR:'09:15',PUN:'09:15',LSL:'09:05',SAT:'09:20',SOL:'09:10',AHM:'09:25',VSH:'08:55'}[m],a:'system',e:`Imported ${m}-1215: ${PRICES.filter(p=>p.m===m&&p.d===TODAY&&p.mod).length} accepted, 0 rejected`})).sort((a,b)=>a.t<b.t?1:-1),
+ costs:{},tm:MKS,consent:{notice:true,assist:true},assist:null,ret:null,just:0,prev:{},cmp:null});
+ Object.assign(o,moreSeed(o.lots,o.reqs));return o};
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.lots)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- business rules ---------- */
+const live=x=>x.st==='open'&&!x.hid&&x.exp>NOW;
+function bal(gp,pr,day){let s=0,d=0,sold=0;
+ for(const l of S.lots)if(l.gp===gp&&l.pr===pr&&l.day===day&&live(l))s+=l.open;
+ for(const r of S.reqs)if(r.gp===gp&&r.pr===pr&&r.day===day&&live(r))d+=r.open;
+ for(const x of S.sales)if(x.gp===gp&&x.pr===pr&&(x.day||TODAY)===day&&!x.rev)sold+=x.kg;
+ return{s:s/100,d:d/100,g:(d-s)/100,sold:sold/100}}
+const gapSay=b=>b.g>0?L(`Demand exceeds supply by ${nf(b.g,4)} q`,`मागणी ${nf(b.g,4)} क्विंटलने जास्त आहे.`):b.g<0?L(`Supply exceeds demand by ${nf(-b.g,4)} q`,`पुरवठा ${nf(-b.g,4)} क्विंटलने जास्त आहे.`):(b.d===0?L('No open demand or supply for this day yet.','या दिवसासाठी अजून मागणी किंवा पुरवठा नाही.'):L('Demand and supply are equal.','मागणी आणि पुरवठा समान आहेत.'));
+const me=()=>S.user;
+const owner=()=>S.assist?S.assist.f:S.user;
+const audit=e=>{S.audit.unshift({t:"10:00",a:S.user||"visitor",e})};
+
+/* ---------- icons ---------- */
+const P={markets:'M4 7h10l6 6-7 7-9-9V7zM8 9.5a1 1 0 1 0 0 .01',balance:'M12 3v18M5 21h14M4 8h16M4 8l-2 6h6zM20 8l-2 6h6z',"sign-in":'M15 3h4v18h-4M10 17l5-5-5-5M15 12H3',sell:'M12 21V9M12 9C12 5 9 3 5 3c0 4 3 6 7 6zM12 13c0-4 3-6 7-6 0 4-3 6-7 6z',"my-lots":'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',buy:'M3 4h3l2 12h11l2-8H7M10 20a1 1 0 1 0 0 .01M18 20a1 1 0 1 0 0 .01',offers:'M2 12l5-5 4 3 3-3 8 6-5 5-6-4-4 3zM7 7l4 4',gp:'M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6',admin:'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z',account:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6'};
+const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAMES={markets:'Prices',balance:'Demand & supply','sign-in':'Sign in',sell:'List produce','my-lots':'My listings',buy:'Buy',offers:'Offers',gp:'GP desk',admin:'Admin',account:'Account'};
+const ROUTES={markets:'*',balance:'*','sign-in':'*',sell:'farmer gp','my-lots':'farmer',buy:'buyer',offers:'farmer buyer',gp:'gp',admin:'admin',account:'*'};
+const NAV={visitor:['markets','balance','sign-in','account'],farmer:['markets','balance','sell','my-lots','offers','account'],buyer:['markets','balance','buy','offers','account'],gp:['markets','balance','gp','account'],admin:['markets','balance','admin','account']};
+const MAIN={visitor:'sign-in',farmer:'sell',buyer:'buy',gp:'gp',admin:'admin'};
+const allowed=r=>ROUTES[r]==='*'||(ROUTES[r].split(' ').includes(S.role)&&(r!=='sell'||S.role==='farmer'||!!S.assist));
+
+/* ---------- shell ---------- */
+function top(r){
+ return `<a class="brand" href="#markets"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M7 33C7 17 17 7 34 5c0 17-10 27-27 28z" fill="#F6C45D"/><path d="M6 35L21 20" stroke="#13463E" stroke-width="2.5" stroke-linecap="round"/></svg><b>${L('Village markets','गावचा बाजार')}</b></a>
+ <nav class="top" aria-label="Main">${nav(r)}</nav>
+ <div class="hr"><button class="tb" data-a="lang" aria-label="Language" lang="${S.lang==='mr'?'en':'mr'}">${S.lang==='mr'?'English':'मराठी'}</button><span class="demo" title="${t('Simulated data')}">${L('DEMO','नमुना माहिती')}</span></div>`;}
+function util(){
+ const th=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+ return `<label class="sr" for="gpSel">${t('Village')}</label><select id="gpSel" class="ub" data-c="gp">${Object.keys(GPS).map(k=>`<option value="${k}" ${S.gp===k?'selected':''}>${t('Village')}: ${t(GPS[k])}</option>`).join('')}</select>
+ <button class="ub" data-a="go" data-v="sign-in" title="${t('Sign in')}">${ic('account')}<span>${S.user?esc(un(S.user))+' · ':''}${t(ROLE[S.role])}</span></button>
+ <button class="ub ${S.offline?'off':''}" data-a="net" aria-pressed="${S.offline}">${S.offline?'⚡':'●'} <span class="lbl">${S.offline?t('Offline'):t('Online')}</span></button>
+ <button class="ub" data-a="theme" aria-label="${t('Theme')}: ${th==='dark'?t('Dark'):t('Light')}">${th==='dark'?'☾':'☀'}<span class="lbl">${th==='dark'?t('Dark'):t('Light')}</span></button>
+ <button class="ub" data-a="reset">↺ <span class="lbl">${t('Reset demo')}</span></button>
+ <span class="clock">${t('Demo clock')}: <b>${dig('10:00')} IST</b> · ${L('Tuesday','मंगळवार')}, ${dl(TODAY)} ${dig(2026)}</span>`;}
+function tick(){
+ const it=[];for(const c of CROPS)for(const m of mkFor(c)){const a=ref(c,m),b=ref(c,m,addD(TODAY,-1)||0);if(!a)continue;const ch=b?a-b:0;it.push(`<span>${pn(c)} · ${t(MK[m])} <em>${rs(a)}</em>/${t('q')} <b class="${ch>=0?'up':'dn'}">${ch>=0?'▲':'▼'} ${nf(Math.abs(ch))}</b></span>`)}
+ const s=it.join('');return `<div aria-hidden="true" style="animation-duration:${it.length*4}s">${s}<span>✱ ${t('Simulated data')}</span>${s}<span>✱ ${t('Simulated data')}</span></div>`;}
+function nav(r){
+ return NAV[S.role].map(k=>`<a href="#${k}" class="${k===r?'act':''}" ${k===r?'aria-current="page"':''}>${t(NAMES[k])}</a>`).join('');}
+function bnav(r){const k=[ 'markets','balance',MAIN[S.role],'account'];const lab={markets:'Prices'};
+ return k.map(x=>`<a href="#${x}" class="${x===r?'act':''}">${ic(x)}${t(lab[x]||NAMES[x])}</a>`).join('');}
+
+let curR='',lastLang='';
+function render(focus){
+ let r=location.hash.slice(1)||'markets';if(!ROUTES[r])r='markets';
+ document.documentElement.lang=S.lang==='mr'?'mr':'en';
+ $('#top').innerHTML=top(r);$('#util').innerHTML=util();
+ if(lastLang!==S.lang){$('#tick').innerHTML=tick();lastLang=S.lang}
+ $('#bnav').innerHTML=bnav(r);
+ const m=$('#main');
+ const body=(S.offline?`<div class="banner warn" role="status">⚡ ${t('Offline, showing saved data')} · ${L('Private offers and sales need a connection. New listings wait as pending drafts.','खाजगी ऑफर व विक्रीसाठी इंटरनेट लागते. नवीन नोंदी प्रलंबित मसुदा म्हणून थांबतील.')}</div>`:'')+
+  (S.assist&&S.role==='gp'?`<div class="banner info">🤝 ${L('Assisting','मदत करत आहे')} <b>${esc(un(S.assist.f))}</b> · ${L('actor','कर्ता')}: ${esc(un(S.user))} <button class="btn sm alt" data-a="endAssist">${L('End assistance','मदत संपवा')}</button></div>`:'')+
+  (allowed(r)?V[r]():V_denied(r));
+ m.className='';m.innerHTML=`<div class="enter">${body}</div>`;
+ if(r!==curR){curR=r;if(focus!==false)window.scrollTo(0,0);reveal(m)}
+ after(r);save();}
+const RM=matchMedia('(prefers-reduced-motion: reduce)');let revIO;
+function reveal(m){if(RM.matches||!('IntersectionObserver' in window))return;document.documentElement.classList.add('rv-on');if(revIO)revIO.disconnect();
+ revIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');revIO.unobserve(e.target)}}),{rootMargin:'0px 0px -6% 0px'});
+ m.querySelectorAll('.enter>.hero3d,.enter>.hero,.enter>.fbar,.enter>.grid>*,.enter>section,.enter>.offer,.enter>.empty').forEach((el,i)=>{el.classList.add('rv');el.style.transitionDelay=Math.min(i,6)*70+'ms';revIO.observe(el)})}
+const show=(h)=>{$('#modc').innerHTML=h;const md=$('#mod');md.hidden=false;md._ret=document.activeElement;setTimeout(()=>{const f=md.querySelector('input,select,textarea,button');f&&f.focus()},30)};
+const hide=()=>{const md=$('#mod');md.hidden=true;md._ret&&md._ret.focus&&md._ret.focus()};
+let tt;const toast=msg=>{$('#live').textContent=msg;let x=$('.toast');if(!x){x=document.createElement('div');x.className='toast';document.body.appendChild(x)}x.textContent=msg;clearTimeout(tt);tt=setTimeout(()=>x.remove(),3600)};
+
+/* ---------- S01 markets ---------- */
+const fresh=m=>S.feeds[m].st;
+/* ---------- 3D stage helpers ---------- */
+const cube=(h,col,label,cap,dl)=>`<div class="cub" style="--h:${h}px;--c:${col};--dl:${dl||0}s"><i class="sh"></i><i class="sd"></i><i class="fr"></i><i class="tp"></i><em class="num">${label}</em><s>${cap}</s></div>`;
+const stage=(groups,sm,aria)=>`<div class="stage${sm?' sm':''}" role="img" aria-label="${esc(aria)}"><div class="orbit"><div class="world"><div class="floor"></div><div class="bars3d">${groups.join('')}</div></div></div></div>`;
+function V_markets(){
+ const c=S.crop,g=S.grade,d=S.date;
+ const rows=[];for(const m of MKS)for(const gg of['A','B']){const p=price(c,m,gg,d);if(p||(gg===g&&mkFor(c).includes(m)))rows.push({m,g:gg,p,cmp:gg===g})}
+ const cmp=rows.filter(x=>x.cmp&&x.p&&x.p.mod);
+ let head;
+ if(cmp.length>=2){const so=[...cmp].sort((x,y)=>y.p.mod-x.p.mod),a=so[0],b=so.find(x=>x.m==='BAR'&&x!==a)||so[so.length-1];const df=a.p.mod-b.p.mod;head=df===0?L(`${pn(c)}: both markets pay ${rs(a.p.mod)} today`,`${pn(c)}: दोन्ही बाजारात आज ${rs(a.p.mod)}`):L(`${t(MK[a.m]).replace(' APMC','')} pays ${rs(df)} more per quintal for ${pn(c).toLowerCase()} today`,`${t(MK[a.m])} आज ${pn(c)}साठी क्विंटलमागे ${rs(df)} जास्त देते`)}
+ else if(cmp.length===1)head=L(`Only ${t(MK[cmp[0].m])} has a Grade ${g} ${pn(c).toLowerCase()} rate`,`फक्त ${t(MK[cmp[0].m])} कडे ${pn(c)} प्रत ${g} चा भाव आहे`);
+ else head=t('Price unavailable');
+ const b=bal(S.gp,c,TODAY),mx=Math.max(b.d,b.s,1);
+ const days=[...Array(7)].map((_,i)=>addD(TODAY,i-6)).reverse();
+ const pa=S.role==='visitor'||S.role==='farmer'?{h:S.role==='farmer'?'#sell':'#sign-in',l:t('List produce'),i:'+'}:{h:'#'+MAIN[S.role],l:t(NAMES[MAIN[S.role]]),i:'→'};
+ const prow=x=>{const p=x.p,m=x.m,st=p?(p.closed?'closed':p.missing||!p.mod?'unavailable':fresh(m)):'unavailable';
+  const src=p&&p.mod?`<div class="small muted">${esc(p.src)} · ${dl(p.d)} ${dig(2026)}</div>`:'';
+  const lab=`<td class="mk" data-l="${t('Market')}">${t(MK[m]).replace(' APMC','').replace(' बाजार समिती','')}${x.cmp?'':` <span class="stamp">${t('Not comparable')}: ${t('Grade')} ${x.g}</span>`}${src}</td>`;
+  if(!p||!p.mod)return `<tr class="${x.cmp?'':'nc'}">${lab}<td colspan="3" data-l="${t('Modal price')}"><b>${t('Price unavailable')}</b><div class="small muted">${p&&p.closed?L('Market closed this day. No price is shown as zero.','या दिवशी बाजार बंद. भाव शून्य दाखवला जात नाही.'):L('No approved observation for this day.','या दिवसाची मंजूर नोंद नाही.')}</div></td><td data-l="${t('Freshness')}"><span class="pill ${st}">${t(st)}</span></td></tr>`;
+  return `<tr class="${x.cmp?'':'nc'}">${lab}<td class="r num" data-l="${t('Min')}">${rs(p.min)}</td><td class="r num pm" data-l="${t('Modal price')}">${rs(p.mod)}</td><td class="r num" data-l="${t('Max')}">${rs(p.max)}</td><td data-l="${t('Freshness')}"><span class="pill ${st}">● ${t(st)}</span></td></tr>`};
+ const myLots=S.role==='farmer'?S.lots.filter(l=>l.own===S.user).map(l=>l.id):[];
+ const oq=S.quotes.find(x=>myLots.includes(x.lot)&&x.st==='open'&&x.exp>NOW);
+ let offer='';
+ if(oq){const q=oq.kg/100,gross=Math.round(q*oq.rate*100)/100,cs=norm(S.costs[oq.id]??''),net=cs===''||isNaN(+cs)?null:gross-+cs;
+  offer=`<section class="offer"><div class="og"><span class="t">${t('My offer')}</span><span class="n">${oq.terms==='farm'?t('Farm pickup'):t('Delivered to market')} ${L('for','साठी')} ${qq(oq.kg)}</span>
+  <span class="r num">${rs(oq.rate)} / ${t('q')}</span><span class="n num">${net==null?`${rs(gross)} ${L('gross · enter costs to estimate','एकूण · अंदाजासाठी खर्च भरा')}`:`${rs(net)} ${L('estimated after costs','खर्चानंतर अंदाजे')}`}</span>
+  <span class="muted" style="grid-column:1/-1">${L(`Valid until ${tm(oq.exp)} IST.`,`${tm(oq.exp)} IST पर्यंत वैध.`)} ${oq.terms==='farm'?L('Buyer covers collection.','उचल खरेदीदार करेल.'):''} ${L('No sale recorded.','विक्री नोंदलेली नाही.')}</span></div>
+  <a class="btn alt" href="#offers" data-a="cmpLot" data-v="${oq.lot}">${t('Compare proceeds')}</a></section>`}
+ return `<section class="hero3d"><div><span class="kicker">${t('Market prices')} · ${t(GPS[S.gp])}</span><h1>${esc(head)}</h1><p>${L('Compare like with like: same crop, grade, unit and trading day. Each rate shows its APMC source and freshness.','तुलना समान गोष्टींची: तेच पीक, प्रत, एकक आणि व्यवहार दिवस. प्रत्येक भावासोबत बाजार समितीचा स्रोत आणि ताजेपणा दिसतो.')}</p>
+  <div class="kpis"><a class="kp d" href="#balance"><span>${t('Buyer demand')}</span><b class="num">${nf(b.d)} ${t('q')}</b></a><a class="kp s" href="#balance"><span>${t('Listed supply')}</span><b class="num">${nf(b.s)} ${t('q')}</b></a><a class="kp w" href="#balance"><span>${t('Gap')}</span><b class="num">${b.g>0?'+':''}${nf(b.g)} ${t('q')}</b></a></div></div>
+  ${(()=>{const ok=rows.filter(x=>x.cmp&&x.p&&x.p.mod);if(!ok.length)return `<div class="empty"><b>${t('Price unavailable')}</b></div>`;
+   const so=[...ok].sort((x,y)=>y.p.mod-x.p.mod);let pick=so.slice(0,4);const hm=so.find(x=>x.m==='BAR');if(hm&&!pick.includes(hm))pick.push(hm);pick=MKS.map(m=>pick.find(x=>x.m===m)).filter(Boolean);
+   const mods=pick.map(x=>x.p.mod),lo=Math.min(...mods)*.8,hi=Math.max(...mods),H=v=>Math.round(40+(v-lo)/((hi-lo)||1)*170),best=so[0].m;
+   const gs=pick.map((x,gi)=>`<div class="grp">${cube(H(x.p.mod),x.m==='BAR'?'var(--dem)':'var(--pri)',`<small>${mkShort(x.m)}</small>${rs(x.p.mod)}`,t('Modal price'),gi*.1).replace('class="cub"',x.m===best?'class="cub top"':'class="cub"').replace('<em class="num">',x.m===best?`<b class="bdg">▲ ${L('Best price','सर्वाधिक भाव')}</b><em class="num">`:'<em class="num">')}</div>`);
+   return `<div>${stage(gs,0,pick.map(x=>`${t(MK[x.m])} ${t('Modal price')} ${rs(x.p.mod)}`).join('. '))}<div class="legend3d"><span><i style="background:var(--gold)"></i>${L('Best price','सर्वाधिक भाव')}</span><span><i style="background:var(--dem)"></i>${L('Home market','स्थानिक बाजार')}</span><span>${t('Top markets by modal price')} · ₹ / ${t('q')} · ${pn(c)} · ${t('Grade')} ${g}</span></div></div>`})()}
+ </section>
+ <div class="fbar" role="group" aria-label="Filters">
+  <label class="f" for="fGp">${t('Village')}<select id="fGp" class="inp" data-c="gp">${Object.keys(GPS).map(k=>`<option value="${k}" ${S.gp===k?'selected':''}>${t(GPS[k])}</option>`).join('')}</select></label>
+  <label class="f" for="fCrop">${t('Crop and variety')}<select id="fCrop" class="inp" data-c="crop">${CROPS.map(k=>`<option value="${k}" ${c===k?'selected':''}>${pn(k)}</option>`).join('')}</select></label>
+  <label class="f" for="fGr">${t('Grade')}<select id="fGr" class="inp" data-c="grade">${['A','B'].map(k=>`<option value="${k}" ${g===k?'selected':''}>${k}</option>`).join('')}</select></label>
+  <label class="f" for="dSel">${t('Trade date')}<select id="dSel" class="inp" data-c="date">${days.map(x=>`<option value="${x}" ${x===d?'selected':''}>${WD[S.lang][wd(x)]}, ${dl(x)} ${dig(2026)}</option>`).join('')}</select></label>
+  <div class="fact"><a class="btn" href="${pa.h}">${pa.i} ${pa.l}</a><button class="btn alt sm" data-a="resetF" title="${L('Reset filters','फिल्टर रीसेट')}">↺<span class="sr">${L('Reset filters','फिल्टर रीसेट')}</span></button></div>
+ </div>
+ <div class="grid g75">
+  <section class="card"><div class="ch"><h2>${t('APMC prices')}</h2><span class="muted" style="font-size:18px">₹ ${t('per quintal')}</span></div>
+   <div class="scroll"><table class="ptab stack"><caption class="sr">${t('APMC prices')} · ${pn(c)} · ${t('Grade')} ${g} · ${dl(d)}</caption><thead><tr><th>${t('Market')}</th><th class="r">${t('Min')}</th><th class="r">${t('Modal price')}</th><th class="r">${t('Max')}</th><th>${t('Freshness')}</th></tr></thead>
+   <tbody>${rows.filter(x=>x.cmp).map(prow).join('')}${rows.filter(x=>!x.cmp).map(prow).join('')}</tbody></table></div>
+   <p class="muted" style="margin-top:16px">${L('Simulated APMC feed.','नमुना बाजार समिती स्रोत.')} ${L('Updated at','अद्ययावत')} ${dig(S.feeds.BAR.chk)} IST${Object.values(S.feeds).some(f=>f.st==='delayed')?' · '+L('Pune update window missed','पुणे अद्यतन वेळ चुकली'):''}. ${t('Reference only. A rate carries no guarantee of sale.')}</p>
+   ${rows.some(x=>!x.cmp)?`<p class="muted small">${L('Rows marked “Not comparable” use a different grade, so they are left out of the comparison.','“तुलना करता येत नाही” अशा ओळी वेगळ्या प्रतीच्या आहेत, म्हणून तुलनेतून वगळल्या.')}</p>`:''}</section>
+  <section class="card"><div class="ch"><h2>${t('Village balance')}</h2><span class="muted">${pn(c)} · ${t(GPS[S.gp])} · ${dl(TODAY)}</span></div>
+   <div role="img" aria-label="${t('Buyer demand')} ${nf(b.d)} ${t('q')}, ${t('Listed supply')} ${nf(b.s)} ${t('q')}. ${esc(gapSay(b))}">
+   ${[['Buyer demand',b.d,'var(--dem)'],['Listed supply',b.s,'var(--sup)']].map(([k,v,col])=>`<div class="vb"><div class="hd"><span>${t(k)}</span><b class="num">${nf(v)} ${t('q')}</b></div><div class="tr"><i style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></i></div></div>`).join('')}</div>
+   <div class="gapbox ${b.g===0?'eq':''}">${esc(gapSay(b))}</div>
+   <p class="muted small" style="margin-top:12px">${t('Portal activity only. Figures count open, unexpired listings and buyer requests.')} <a href="#balance">${t('Demand & supply')} →</a></p></section>
+ </div>
+ ${offer}
+ <section class="card" style="margin-top:24px"><div class="row" style="justify-content:space-between"><h2>${t('Trend of modal price')}</h2><div class="row"><span class="seg">${[7,30].map(k=>`<button class="${S.range===k?'on':''}" data-a="range" data-v="${k}">${t(k+' days')}</button>`).join('')}</span><button class="btn sm alt" data-a="tbl">${S.tbl?t('Show chart'):t('Show table')}</button></div></div>
+ <div class="mchips" role="group" aria-label="${t('Markets on chart')}">${mkFor(c).map(m=>{const on=tmk().includes(m);return `<button class="chip ${on?'on':''}" data-a="tm" data-v="${m}" aria-pressed="${on}"><i style="background:${MCOL[m]}"></i>${mkShort(m)} <b class="num">${rs(ref(c,m))}</b></button>`}).join('')}</div>
+ <p class="muted small">${L('Gaps mean the market was closed or no approved rate exists. They are never filled in.','रिकाम्या जागा म्हणजे बाजार बंद किंवा मंजूर भाव नाही. त्या भरल्या जात नाहीत.')}</p>
+ ${S.tbl?trendTable():`<svg class="chart" id="trend" role="img" aria-label="${t('Trend of modal price')}"></svg>`}</section>
+ <p class="muted small" style="margin-top:16px">✱ ${t('Simulated data')}: ${L(`${MKS.length} APMC feeds, fixed demo clock. Reference only. A rate carries no guarantee of sale.`,`${dig(MKS.length)} बाजार समिती नमुना स्रोत, स्थिर डेमो घड्याळ. केवळ संदर्भ. भावाने विक्रीची हमी मिळत नाही.`)}</p>`;}
+const tDays=()=>[...Array(S.range)].map((_,i)=>addD(S.date,i-S.range+1));
+const tmk=()=>{const ok=mkFor(S.crop);let a=(S.tm||[]).filter(m=>ok.includes(m));return a.length?a:ok.slice(0,2)};
+function trendTable(){return `<div class="scroll"><table><thead><tr><th>${t('Date')}</th>${tmk().map(m=>`<th class="r">${t(MK[m])}</th>`).join('')}</tr></thead><tbody>${tDays().reverse().map(d=>`<tr><td>${WD[S.lang][wd(d)]}, ${dl(d)}</td>${tmk().map(m=>{const p=price(S.crop,m,S.grade,d);return `<td class="r">${p&&p.mod?rs(p.mod):p&&p.closed?t('closed'):t('unavailable')}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`}
+function drawTrend(){const svg=$('#trend');if(!svg)return;const W=svg.clientWidth||600,H=270,pl=58,pr=110,pt=16,pb=32;
+ const days=tDays(),ser=Object.fromEntries(tmk().map(m=>[m,[]]));for(const m in ser)ser[m]=days.map(d=>{const p=price(S.crop,m,S.grade,d);return p&&p.mod?p.mod:null});
+ const all=Object.values(ser).flat().filter(v=>v!=null);
+ if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">${t('Price unavailable')}</text>`;return}
+ let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.15||50;lo-=pad;hi+=pad;
+ const x=i=>pl+(W-pl-pr)*(days.length===1?.5:i/(days.length-1)),y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+ let h='';for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;h+=`<line x1="${pl}" x2="${W-pr+10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-opacity=".25"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${rs(r10(v))}</text>`}
+ const step=Math.ceil(days.length/(W<500?4:7));days.forEach((d,i)=>{if(i%step===0||i===days.length-1)h+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${dl(d)}</text>`;
+  const p=price(S.crop,tmk()[0],S.grade,d);if(p&&p.closed)h+=`<rect x="${x(i)-5}" y="${pt}" width="10" height="${H-pt-pb}" fill="var(--ink2)" opacity=".12"/>`});
+ const col=MCOL,nser=Object.keys(ser).length;
+ for(const m in ser){let dpath='',pen=false;ser[m].forEach((v,i)=>{if(v==null){pen=false;return}dpath+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
+  h+=`<path d="${dpath}" fill="none" stroke="${col[m]}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" class="ln"/>`;
+  ser[m].forEach((v,i)=>{if(v!=null)h+=`<circle cx="${x(i)}" cy="${y(v)}" r="${days.length>10?3:5}" fill="var(--panel)" stroke="${col[m]}" stroke-width="2.5"><title>${t(MK[m])} ${dl(days[i])}: ${rs(v)}</title></circle>`});
+  let li=ser[m].length-1;while(li>0&&ser[m][li]==null)li--;if(ser[m][li]!=null&&nser<=2)h+=`<text class="lab" x="${x(li)+10}" y="${y(ser[m][li])+(m===Object.keys(ser)[0]?14:-6)}" style="fill:${col[m]}">${mkShort(m)} ${rs(ser[m][li])}</text>`}
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
+ svg.querySelectorAll('.ln').forEach(p=>{const len=p.getTotalLength();if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;p.style.strokeDasharray=len;p.style.strokeDashoffset=len;p.getBoundingClientRect();p.style.transition='stroke-dashoffset 1.2s ease';p.style.strokeDashoffset=0});}
+
+/* ---------- S02 balance ---------- */
+function sacks(q,x0,col,drop){const pos=[[-51,0],[-17,0],[17,0],[51,0],[-34,-30],[0,-30],[34,-30],[-17,-60],[17,-60],[0,-90]];const n=Math.min(pos.length,Math.max(0,Math.ceil(q/5)));let h='';
+ for(let i=0;i<n;i++){const[dx,dy]=pos[i];h+=`<g transform="translate(${x0+dx},${146+dy})"><g class="${drop&&i>=n-drop?'drop':''}" style="animation-delay:${drop?(i-(n-drop))*0.12:0}s"><path d="M-17 0Q-20-20-9-27L9-27Q20-20 17 0Z" fill="${col}" stroke="#122F2B" stroke-width="2"/><path d="M-7-27L-5-33L5-33L7-27" fill="${col}" stroke="#122F2B" stroke-width="2"/><path d="M-9-13h18" stroke="#122F2B" stroke-opacity=".35" stroke-width="2"/></g></g>`}return h}
+const actCrops=(gp,day,c)=>CROPS.filter(k=>{if(k===c)return true;const x=bal(gp,k,day);return x.d||x.s});
+function V_balance(){
+ const day=S.bday,c=S.bcrop,b=bal(S.gp,c,day),key=S.gp+c+day,pv=S.prev[key]||{d:b.d,s:b.s};
+ const mx=Math.max(b.d,b.s,1),ang=Math.max(-15,Math.min(15,-(b.g)/mx*15));
+ const pang=Math.max(-15,Math.min(15,-(pv.d-pv.s)/Math.max(pv.d,pv.s,1)*15));
+ S._ang={from:pang,to:ang};S.prev[key]={d:b.d,s:b.s};
+ const drop=S.just&&S.justKey===key?Math.max(1,Math.ceil(b.s/5)-Math.ceil(pv.s/5)):0;
+ const empty=b.d===0&&b.s===0;
+ return `<div class="hero"><div><span class="kicker">${t('Demand & supply')} · ${t(GPS[S.gp])}</span><h1>${esc(gapSay(b))}</h1><p>${t('Portal activity only. Figures count open, unexpired listings and buyer requests.')} ${L('Drafts, withdrawn, hidden and expired entries are excluded.','मसुदे, मागे घेतलेल्या, लपवलेल्या व मुदत संपलेल्या नोंदी वगळल्या.')}</p></div></div>
+ <div class="filters"><span class="chips10">${CROPS.map(k=>`<button class="chip ${c===k?'on':''}" data-a="bcrop" data-v="${k}" aria-pressed="${c===k}"><i style="background:${PR[k].c}"></i>${pn(k)}</button>`).join('')}</span>
+ <span class="seg">${[TODAY,addD(TODAY,1)].map((d,i)=>`<button class="${day===d?'on':''}" data-a="bday" data-v="${d}">${i?t('Tomorrow'):t('Today')} · ${dl(d)}</button>`).join('')}</span></div>
+ <div class="grid g75">
+ <section class="card"><div class="vs"><div class="d"><div class="small">${t('Demand')}</div><div class="big num" data-from="${pv.d}" data-to="${b.d}">${nf(b.d)}</div><div class="small">${t('q')}</div></div><div class="x">VS</div><div class="s"><div class="small">${t('Supply')}</div><div class="big num" data-from="${pv.s}" data-to="${b.s}">${nf(b.s)}</div><div class="small">${t('q')}</div></div></div>
+ ${empty?`<div class="empty" style="margin-top:18px"><b>${t('No matching records')}</b>${L('The data source is working. Nobody has listed or requested this crop for this day yet.','माहिती स्रोत चालू आहे. या दिवसासाठी अजून कोणी नोंद किंवा मागणी केलेली नाही.')}</div>`:
+ `<svg class="scale" viewBox="0 -20 600 320" role="img" aria-label="${esc(gapSay(b))}"><defs><linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#C98B4A"/><stop offset="1" stop-color="#8A5A2B"/></linearGradient></defs>
+  <ellipse cx="300" cy="284" rx="230" ry="10" fill="var(--ink)" opacity=".12"/>
+  <path d="M300 156L250 282H350Z" fill="#13463E" stroke="#122F2B" stroke-width="3"/><path d="M300 156L275 282H300Z" fill="#fff" opacity=".12"/>
+  <g id="beam" style="transform:rotate(${pang}deg)"><rect x="40" y="146" width="520" height="14" rx="7" fill="url(#wood)" stroke="#122F2B" stroke-width="3"/>
+  <rect x="48" y="140" width="144" height="8" rx="3" fill="var(--dem)" stroke="#122F2B" stroke-width="2"/><rect x="408" y="140" width="144" height="8" rx="3" fill="var(--sup)" stroke="#122F2B" stroke-width="2"/>
+  <g transform="translate(0,-6)">${sacks(b.d,120,'#4E8FD0',0)}${sacks(b.s,480,'#4FB874',drop)}</g></g>
+  <circle cx="300" cy="153" r="11" fill="#F6C45D" stroke="#122F2B" stroke-width="3"/></svg>`}
+ <p class="say">${b.g>0?'↙ ':b.g<0?'↘ ':'⇔ '}${t('Gap')}: <span class="num">${b.g>0?'+':''}${nf(b.g)} ${t('q')}</span></p><p class="muted small">${L('Gap = demand − supply. Positive means buyers want more.','फरक = मागणी − पुरवठा. धन म्हणजे खरेदीदारांना जास्त हवे.')} ${t('Sold')}: <b>${nf(b.sold)} ${t('q')}</b></p></section>
+ <section class="card"><h2>${pn(c)} · ${t(GPS[S.gp])}</h2>
+  ${(()=>{const xs=actCrops(S.gp,day,c).slice(0,6).map(k=>[k,bal(S.gp,k,day)]),m=Math.max(1,...xs.flatMap(([,x])=>[x.d,x.s])),H=v=>Math.round(8+v/m*150);
+   return stage(xs.map(([k,x],gi)=>`<div class="grp" style="${k===c?'':'opacity:.55'}">${cube(H(x.d),'var(--dem)',nf(x.d),t('Demand'),gi*.12)}${cube(H(x.s),'var(--sup)',nf(x.s),t('Supply'),gi*.12+.08)}<a class="gc" href="#balance" data-a="bcrop" data-v="${k}">${pn(k)}</a></div>`),1,xs.map(([k,x])=>`${pn(k)}: ${t('Demand')} ${nf(x.d)}, ${t('Supply')} ${nf(x.s)} ${t('q')}`).join('. '))})()}
+  <div class="bars" role="img" aria-label="${t('Demand')} ${nf(b.d)} ${t('q')}, ${t('Supply')} ${nf(b.s)} ${t('q')}">${[['Demand',b.d,'var(--dem)'],['Supply',b.s,'var(--sup)']].map(([k,v,col])=>`<div class="bar"><span>${t(k)}</span><div class="tr"><b style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></b></div><span class="num">${nf(v)} ${t('q')}</span></div>`).join('')}</div>
+  <div class="scroll" style="margin-top:18px"><table><caption class="sr">${t('Balance')}</caption><thead><tr><th>${t('Crop')}</th><th class="r">${t('Demand')}</th><th class="r">${t('Supply')}</th><th class="r">${t('Gap')}</th></tr></thead><tbody>
+  ${actCrops(S.gp,day,c).map(k=>{const x=bal(S.gp,k,day);return `<tr><td><button class="chip mini ${k===c?'on':''}" data-a="bcrop" data-v="${k}" style="min-height:40px"><i style="background:${PR[k].c}"></i>${pn(k)}</button></td><td class="r">${nf(x.d)}</td><td class="r">${nf(x.s)}</td><td class="r"><b>${x.g>0?'+':''}${nf(x.g)}</b></td></tr>`}).join('')}</tbody></table></div>
+  <p class="muted small" style="margin-top:12px">${L('Other villages are never mixed in. Switch village in the top bar.','इतर गावांची माहिती मिसळली जात नाही. वरच्या पट्टीत गाव बदला.')}</p>
+  ${S.role==='farmer'?`<a class="btn" href="#sell" style="margin-top:8px">${ic('sell')} ${t('List produce')}</a>`:S.role==='visitor'?`<a class="btn gold" href="#sign-in" style="margin-top:8px">${L('Sign in to list or buy','नोंद किंवा खरेदीसाठी साइन इन')}</a>`:''}
+ </section></div>
+ <p class="muted small" style="margin-top:16px">✱ ${t('Simulated data')}. ${L('Fictional identities, fixed clock 10:00 IST.','काल्पनिक ओळखी, स्थिर वेळ १०:०० IST.')}</p>`;}
+
+/* ---------- S03 sign-in ---------- */
+let sg={u:null,step:1,err:''};
+function V_signin(){
+ const ids=Object.keys(USERS);
+ if(sg.step===1)return `<div class="hero"><div><span class="kicker">${t('Sign in')}</span><h1>${L('Who is using the portal?','पोर्टल कोण वापरत आहे?')}</h1><p>${L('Visitors can read prices and village totals without signing in. Pick a fictional test identity to publish, quote or review private records.','अभ्यागत साइन इन न करता भाव व गावाची बेरीज पाहू शकतात. नोंद, दर किंवा खाजगी नोंदी पाहण्यासाठी काल्पनिक चाचणी ओळख निवडा.')}</p></div></div>
+ <div class="ids">${ids.map(k=>{const u=USERS[k];return `<button class="card id ${S.user===k?'on':''}" data-a="pick" data-v="${k}"><span class="av" style="background:${u.c}">${k}</span><b style="font-size:18px">${esc(un(k))}</b><span>${t(ROLE[u.role])}</span><span class="small muted" style="${S.user===k?'color:#122F2B':''}">${u.ph} · ${u.gps.map(g=>t(GPS[g])).join(', ')}</span></button>`}).join('')}</div>
+ ${S.user?`<div class="row" style="margin-top:24px"><button class="btn bad" data-a="signout">${t('Sign out')}</button></div>`:''}`;
+ const u=USERS[sg.u];
+ return `<div class="hero"><div><span class="kicker">${t('Phone verification')}</span><h1>${esc(un(sg.u))}</h1><p>${L('We sent a one-time code to','एकदा वापरायचा कोड पाठवला:')} <b>${u.ph}</b>. ${L('Demo code','डेमो कोड')}: <b>${dig('123456')}</b></p></div></div>
+ <form class="card" id="otpF" style="max-width:520px" novalidate><label class="f" for="otp">${t('Verification code')}<input class="inp" id="otp" inputmode="numeric" autocomplete="one-time-code" aria-invalid="${!!sg.err}" aria-describedby="otpE"></label><div class="err" id="otpE" role="alert">${esc(sg.err)}</div>
+ <label class="row" style="margin:14px 0;font-weight:600"><input type="checkbox" id="terms" style="width:24px;height:24px"> ${t('I accept the demo terms and privacy notice')}</label>
+ <div class="row"><button class="btn" type="submit">${t('Continue')}</button><button class="btn alt" type="button" data-a="sgback">${t('Cancel')}</button></div></form>`;}
+
+/* ---------- S04 sell ---------- */
+let sf={pr:'ON',qty:'12',unit:'q',day:TODAY,exp:'23:59',ask:'',notes:'',photo:''};
+function sellCheck(){const e={};const raw=norm(sf.qty);
+ if(raw===''){e.qty=L('Enter a quantity.','प्रमाण भरा.')}else if(!/^\d+(\.\d+)?$/.test(raw))e.qty=L('Use digits only, for example 12 or 12.5.','फक्त अंक वापरा, उदा. १२ किंवा १२.५.');
+ else{const v=+raw,dp=(raw.split('.')[1]||'').length;if(v<=0)e.qty=L('Quantity must be more than zero.','प्रमाण शून्यापेक्षा जास्त हवे.');else if(sf.unit==='q'&&dp>4)e.qty=L('Up to 4 decimals in quintals.','क्विंटलमध्ये जास्तीत जास्त ४ दशांश.');else if(sf.unit==='kg'&&dp>2)e.qty=L('Up to 2 decimals in kg.','किलोमध्ये जास्तीत जास्त २ दशांश.');else if((sf.unit==='q'?v*100:v)>50000)e.qty=L('The village limit is 500 q per listing.','गावाची मर्यादा प्रति नोंद ५०० क्विंटल.');}
+ const a=norm(sf.ask);if(a!==''&&!(/^\d+(\.\d{1,2})?$/.test(a)&&+a>0))e.ask=L('Enter a positive rate with at most 2 decimals, or leave it blank.','धन दर (२ दशांश पर्यंत) भरा किंवा रिकामे ठेवा.');
+ if(/(\d[\s-]?){8,}|@/.test(norm(sf.notes)))e.notes=L('Remove phone numbers or emails from public notes.','सार्वजनिक टीपेतून फोन नंबर किंवा ईमेल काढा.');
+ if(sf.notes.length>250)e.notes=L('Keep notes under 250 characters.','टीप २५० अक्षरांच्या आत ठेवा.');
+ const kg=e.qty?0:Math.round((sf.unit==='q'?+raw*100:+raw)*100)/100;return{e,kg}}
+function V_sell(){
+ const {e,kg}=sellCheck(),b=bal(S.gp,sf.pr,sf.day),rM=mkFor(sf.pr).filter(m=>ref(sf.pr,m)).sort((a,b)=>(b==='BAR')-(a==='BAR')||ref(sf.pr,b)-ref(sf.pr,a)).slice(0,3);
+ return `<div class="hero"><div><span class="kicker">${t('List produce')} · ${t(GPS[S.gp])}</span><h1>${L('Put your harvest on the village board','तुमचा माल गावाच्या फलकावर टाका')}</h1><p>${L('Check the crop, unit, source and date before you publish. Your phone number and address are never shown.','प्रकाशित करण्यापूर्वी पीक, एकक, स्रोत व दिनांक तपासा. तुमचा फोन नंबर व पत्ता कधीही दाखवला जात नाही.')}</p></div></div>
+ <div class="grid g75"><form class="card" id="sellF" novalidate><div class="fgrid">
+  <label class="f" for="s_pr">${t('Crop')} · ${t('Grade')} A<select class="inp" id="s_pr" data-s="pr">${CROPS.map(k=>`<option value="${k}" ${sf.pr===k?'selected':''}>${pn(k)} · ${t('Grade')} A</option>`).join('')}</select></label>
+  <div class="f"><label for="s_qty">${t('Quantity')}</label><div class="uq"><input class="inp num" id="s_qty" data-s="qty" inputmode="decimal" value="${esc(sf.qty)}" aria-invalid="${!!e.qty}" aria-describedby="e_qty"><select class="inp" data-s="unit" aria-label="${t('Unit')}"><option value="q" ${sf.unit==='q'?'selected':''}>${t('q')}</option><option value="kg" ${sf.unit==='kg'?'selected':''}>${t('kg')}</option></select></div><div class="err" id="e_qty">${e.qty||''}</div><div class="small muted" id="conv">${kg?`= ${nf(kg)} ${t('kg')} · ${qq(kg)}`:''}</div></div>
+  <label class="f" for="s_day">${t('Available day')}<select class="inp" id="s_day" data-s="day"><option value="${TODAY}" ${sf.day===TODAY?'selected':''}>${t('Today')} · ${dl(TODAY)}</option><option value="${addD(TODAY,1)}" ${sf.day!==TODAY?'selected':''}>${t('Tomorrow')} · ${dl(addD(TODAY,1))}</option></select></label>
+  <label class="f" for="s_exp">${t('Expiry time')} (IST)<input class="inp" type="time" id="s_exp" data-s="exp" value="${esc(sf.exp)}"></label>
+  <div class="f"><label for="s_ask">${t('Asking price (optional)')} · ₹/${t('q')}</label><input class="inp num" id="s_ask" data-s="ask" inputmode="decimal" value="${esc(sf.ask)}" aria-invalid="${!!e.ask}" aria-describedby="e_ask"><div class="err" id="e_ask">${e.ask||''}</div></div>
+  <div class="f"><label for="s_photo">${t('Photo (optional)')}</label><input class="inp" type="file" accept="image/*" id="s_photo"><span class="small muted">${L('Stays private until scanned.','स्कॅन होईपर्यंत खाजगी.')}</span></div>
+ </div>
+ <div class="f" style="margin-top:16px"><label for="s_notes">${t('Notes (optional)')}</label><textarea class="inp" id="s_notes" data-s="notes" maxlength="300" aria-describedby="e_notes">${esc(sf.notes)}</textarea><div class="row small muted" style="justify-content:space-between"><span class="err" id="e_notes">${e.notes||''}</span><span id="nc">${dig(sf.notes.length)}/${dig(250)}</span></div></div>
+ <div id="ph"></div>
+ <div class="row" style="margin-top:18px"><button class="btn" type="submit">${L('Review and continue','तपासा आणि पुढे जा')}</button><button class="btn alt" type="button" data-a="draft">${t('Save draft')}</button></div><p class="small muted" style="margin-top:10px">${L('No internet? Save a draft.','इंटरनेट नसल्यास मसुदा जतन करा.')}</p></form>
+ <aside class="grid" style="align-content:start">
+  <section class="card"><span class="muted small">${t('Reference price')} · ${dl(TODAY)}</span><div class="row" style="gap:22px;margin-top:8px">${rM.map(m=>[m,ref(sf.pr,m)]).map(([m,v])=>`<div><div class="mid num">${rs(v)}</div><div class="small muted">${t(MK[m])} · ${t(fresh(m))}</div></div>`).join('')}</div><p class="small muted">${t('Reference only. A rate carries no guarantee of sale.')}</p></section>
+  <section class="card" id="impact">${impact(kg,b)}</section>
+ </aside></div>`;}
+function impact(kg,b){return `<span class="muted small">${L('What the village board will show','गावाच्या फलकावर काय दिसेल')}</span><h3 style="margin:6px 0 12px">${pn(sf.pr)} · ${t(GPS[S.gp])}</h3>
+ <div class="row" style="gap:18px;align-items:flex-end"><div style="color:var(--sup)"><div class="small">${t('Supply')}</div><span class="mid num">${nf(b.s)}</span> → <span class="big num">${nf(b.s+kg/100)}</span> ${t('q')}</div><div style="color:var(--dem)"><div class="small">${t('Demand')}</div><span class="mid num">${nf(b.d)}</span> ${t('q')}</div></div>
+ <p class="small" style="margin-top:10px">${L('Demand does not change when you list. Only a confirmed sale changes the sold volume.','तुम्ही नोंद केल्याने मागणी बदलत नाही. फक्त निश्चित विक्रीने विक्री प्रमाण बदलते.')}</p>`}
+function sellUpdate(){const {e,kg}=sellCheck();for(const k of['qty','ask','notes']){const el=$('#e_'+k);if(el)el.textContent=e[k]||'';const inp=$('#s_'+k);inp&&inp.setAttribute('aria-invalid',!!e[k])}
+ $('#conv').textContent=kg?`= ${nf(kg)} ${t('kg')} · ${qq(kg)}`:'';$('#nc').textContent=dig(sf.notes.length)+'/'+dig(250);$('#impact').innerHTML=impact(kg,bal(S.gp,sf.pr,sf.day))}
+function reviewSell(){const {e,kg}=sellCheck();if(Object.keys(e).length){toast(L('Please fix the highlighted fields.','चिन्हांकित माहिती दुरुस्त करा.'));sellUpdate();const f=$('[aria-invalid=true]');f&&f.focus();return}
+ const o=owner(),b=bal(S.gp,sf.pr,sf.day);
+ show(`<h2 id="mt">${L('Review your listing','नोंद तपासा')}</h2><dl class="meta" style="font-size:16px;gap:8px 16px">
+ <dt>${t('Village')}</dt><dd>${t(GPS[S.gp])}</dd><dt>${t('Farmer')}</dt><dd>${esc(un(o))} · ${USERS[o]?USERS[o].ph:''}</dd>${S.assist?`<dt>${L('Entered by','नोंद करणारे')}</dt><dd>${esc(un(S.user))}</dd>`:''}
+ <dt>${t('Crop')}</dt><dd>${pn(sf.pr)} · ${t('Grade')} A</dd><dt>${t('Quantity')}</dt><dd class="num">${qq(kg)} = ${nf(kg)} ${t('kg')}</dd>
+ <dt>${t('Available day')}</dt><dd>${dl(sf.day)}</dd><dt>${t('Expires')}</dt><dd>${dl(sf.day)}, ${dig(sf.exp)} IST</dd>
+ <dt>${t('Asking price (optional)')}</dt><dd>${norm(sf.ask)?rs(+norm(sf.ask))+' / '+t('q'):'—'}</dd><dt>${t('Reference price')}</dt><dd>${rs(ref(sf.pr,'BAR'))} · ${t('Baramati APMC')}</dd></dl>
+ <div class="banner ok" style="margin-top:16px">${t('Supply')}: ${nf(b.s)} → ${nf(b.s+kg/100)} ${t('q')} · ${t('Demand')} ${nf(b.d)} ${t('q')}</div>
+ ${S.offline?`<div class="banner warn">${L('You are offline. This will be saved as a pending draft and will not count in the village total until it syncs.','तुम्ही ऑफलाइन आहात. हे प्रलंबित मसुदा म्हणून जतन होईल आणि सिंक होईपर्यंत गावाच्या बेरजेत मोजले जाणार नाही.')}</div>`:''}
+ <div class="row"><button class="btn" data-a="publish" id="pubB">${S.offline?L('Save pending','प्रलंबित जतन'):t('Publish')}</button><button class="btn alt" data-a="close">${t('Edit')}</button></div>`)}
+function publish(btn,fromDraft){
+ const d=fromDraft||(()=>{const {kg}=sellCheck();return{pr:sf.pr,kg,day:sf.day,exp:sf.day+'T'+sf.exp,ask:norm(sf.ask)?+norm(sf.ask):null,notes:sf.notes,own:owner(),act:S.user,gp:S.gp}})();
+ if(S.offline){S.drafts.push({...d,id:'D'+S.nextD++,st:'pending'});hide();toast(L('Saved as pending. It will not change the village total until it syncs.','प्रलंबित म्हणून जतन. सिंक होईपर्यंत गावाची बेरीज बदलणार नाही.'));render();return}
+ if(btn)btn.disabled=true;
+ const id='L'+String(S.nextL++).padStart(2,'0'),key=d.gp+d.pr+d.day;
+ const pv=bal(d.gp,d.pr,d.day);S.prev[key]={d:pv.d,s:pv.s};
+ S.lots.push({id,gp:d.gp,pr:d.pr,day:d.day,total:d.kg,open:d.kg,st:'open',own:d.own,act:d.act,exp:d.exp,ask:d.ask,notes:d.notes});
+ S.just=1;S.justKey=key;S.bcrop=d.pr;S.bday=d.day;S.lastPub={id,kg:d.kg,key:'idem-'+id};
+ audit(`Published ${id}: ${d.kg} kg ${d.pr} in ${d.gp}${d.act!==d.own?' (assisted by '+d.act+' for '+d.own+')':''}`);
+ const nb=bal(d.gp,d.pr,d.day);
+ show(`<div class="stamp" style="font-size:16px">${L('PUBLISHED','प्रकाशित')}</div><h2 id="mt" style="margin-top:12px">${L('Listing','नोंद')} ${id}</h2>
+ <p class="big num" style="margin:10px 0">${qq(d.kg)}</p><p>${nf(d.kg)} ${t('kg')} ${L('stored','जतन')} · ${pn(d.pr)} · ${t(GPS[d.gp])}</p>
+ <div class="banner ok">${t('Supply')}: ${nf(pv.s)} → ${nf(nb.s)} ${t('q')} · ${t('Demand')} ${nf(nb.d)} ${t('q')} · ${t('Gap')} ${nf(nb.g)} ${t('q')}</div>
+ <div class="row"><a class="btn" href="#balance" data-a="close">${L('See it on the village board','गावाच्या फलकावर पहा')} →</a><button class="btn alt sm" data-a="replay">${L('Retry same request','तीच विनंती पुन्हा पाठवा')}</button></div>
+ <p class="small muted" style="margin-top:10px">${L('A retry with the same key returns this receipt. It never adds a second lot.','त्याच कीने पुन्हा पाठवल्यास हीच पावती मिळते. दुसरा लॉट जोडला जात नाही.')}</p>`);
+ sf={pr:'ON',qty:'',unit:'q',day:TODAY,exp:'23:59',ask:'',notes:'',photo:''};save();}
+
+/* ---------- S05 my lots ---------- */
+function lotCard(l,mine){const sold=(l.total-l.open)/100,qs=S.quotes.filter(x=>x.lot===l.id&&x.st==='open').length,st=l.hid?'hidden':(l.exp<=NOW&&l.st==='open'?'expired':(l.st==='open'&&l.open===0?'sold':l.st));
+ return `<article class="card lot" style="--c:${PR[l.pr].c}"><div class="top"><h3>${pn(l.pr)} · A</h3><span class="pill ${st}">${t(st)}</span></div>
+ <div class="row" style="gap:22px"><div><div class="mid num">${qq(l.open)}</div><div class="small muted">${L('open of','पैकी उघडे')} ${qq(l.total)}</div></div>${sold?`<div><div class="mid num">${nf(sold)}</div><div class="small muted">${t('Sold')} ${t('q')}</div></div>`:''}</div>
+ <div class="small muted">${l.id} · ${t(GPS[l.gp])} · ${dl(l.day)} · ${t('Expires')} ${tm(l.exp)}${l.ask?' · '+L('ask','अपेक्षा')+' '+rs(l.ask):''}</div>
+ ${mine&&l.st==='open'?`<div class="row">${qs?`<a class="btn sm dem" href="#offers" data-a="cmpLot" data-v="${l.id}">${dig(qs)} ${L('quote(s)','दर')} →</a>`:''}<button class="btn sm alt" data-a="editLot" data-v="${l.id}">${t('Edit')}</button><button class="btn sm bad" data-a="wdLot" data-v="${l.id}">${t('Withdraw')}</button></div>`:''}
+ ${l.why?`<div class="small muted">${t('Reason')}: ${esc(l.why)}</div>`:''}</article>`}
+function V_mylots(){const mine=S.lots.filter(l=>l.own===S.user),f=S.lotf;
+ const sts=['all','open','pending','withdrawn','sold'];const list=f==='all'?mine:f==='pending'?[]:mine.filter(l=>f==='sold'?l.total>l.open:l.st===f);
+ const pend=S.drafts.filter(d=>d.own===S.user);
+ return `<div class="hero"><div><span class="kicker">${t('My listings')}</span><h1>${L(`${mine.filter(l=>l.st==='open').length} lots open, ${nf(mine.reduce((a,l)=>a+(l.st==='open'?l.open:0),0)/100)} q on offer`,`${dig(mine.filter(l=>l.st==='open').length)} लॉट उघडे, ${nf(mine.reduce((a,l)=>a+(l.st==='open'?l.open:0),0)/100)} क्विंटल विक्रीस`)}</h1></div><a class="btn" href="#sell">${ic('sell')} ${t('List produce')}</a></div>
+ <div class="filters">${sts.map(k=>`<button class="chip ${f===k?'on':''}" data-a="lotf" data-v="${k}">${t(k==='all'?'All':k)}</button>`).join('')}</div>
+ ${f==='pending'||f==='all'?pend.map(d=>`<div class="banner warn">${t('pending')} · ${pn(d.pr)} ${qq(d.kg)} · ${L('not in village totals until synced','सिंक होईपर्यंत बेरजेत नाही')} <a class="btn sm alt" href="#account">${t('Saved drafts')} →</a></div>`).join(''):''}
+ ${list.length?`<div class="grid g2">${list.map(l=>lotCard(l,true)).join('')}</div>`:`<div class="empty"><b>${t('No matching records')}</b>${L('Try another status.','दुसरी स्थिती निवडा.')}</div>`}`}
+
+/* ---------- S06 buy ---------- */
+function V_buy(){const u=USERS[S.user],myR=S.reqs.filter(r=>r.own===S.user);
+ const lots=S.lots.filter(l=>live(l)&&l.open>0&&u.gps.includes(l.gp));
+ return `<div class="hero"><div><span class="kicker">${t('Buy')} · <span class="pill verified">✓ ${t('verified')}</span></span><h1>${L(`${lots.length} open lots across ${u.gps.length} villages`,`${dig(u.gps.length)} गावांत ${dig(lots.length)} उघडे लॉट`)}</h1><p>${L('Farmers stay anonymous. Link a quote to your own request for the same village, crop and day. Quotes are indicative and do not reserve produce.','शेतकऱ्यांची ओळख गुप्त राहते. त्याच गाव, पीक व दिवसाच्या तुमच्या मागणीशी दर जोडा. दर सूचक असतात, माल राखून ठेवत नाहीत.')}</p></div><button class="btn dem" data-a="newReq">+ ${L('New request','नवीन मागणी')}</button></div>
+ <h2 style="margin-bottom:14px">${t('My requests')}</h2>
+ <div class="grid g3" style="margin-bottom:30px">${myR.map(r=>{const st=r.exp<=NOW&&r.st==='open'?'expired':r.st;return `<article class="card lot" style="--c:var(--dem)"><div class="top"><b>${r.id} · ${pn(r.pr)}</b><span class="pill ${st}">${t(st)}</span></div><div class="mid num">${qq(r.open)}</div><div class="small muted">${t(GPS[r.gp])} · ${dl(r.day)} · ${t('Expires')} ${tm(r.exp)}${r.tgt?' · '+L('target','लक्ष्य')+' '+rs(r.tgt):''}</div>${st==='open'?`<div class="row"><button class="btn sm alt" data-a="closeReq" data-v="${r.id}">${L('Close request','मागणी बंद करा')}</button></div>`:''}</article>`}).join('')}</div>
+ <h2 style="margin-bottom:14px">${t('Open lots')}</h2>
+ <div class="grid g3">${lots.map(l=>{const has=myR.some(r=>live(r)&&r.gp===l.gp&&r.pr===l.pr&&r.day===l.day);const mineQ=S.quotes.find(x=>x.lot===l.id&&x.by===S.user&&x.st==='open');
+  return `<article class="card lot" style="--c:${PR[l.pr].c}"><div class="top"><h3>${pn(l.pr)} · A</h3><span class="small muted">${l.id}</span></div><div class="mid num">${qq(l.open)}</div><div class="small muted">${t(GPS[l.gp])} · ${t('Farmer')} ✱✱✱ · ${dl(l.day)} · ${t('Expires')} ${tm(l.exp)}</div>${l.notes?`<div class="small">“${esc(l.notes)}”</div>`:''}
+  ${mineQ?`<span class="pill pending">${L('Your quote','तुमचा दर')} ${rs(mineQ.rate)} · ${qq(mineQ.kg)}</span>`:''}
+  <button class="btn sm ${has?'dem':'alt'}" data-a="quote" data-v="${l.id}" ${has&&!S.offline?'':'disabled'}>${mineQ?L('Revise quote','दर बदला'):t('Send quote')}</button>${!has?`<span class="small muted">${L('Create a matching request first.','आधी जुळणारी मागणी तयार करा.')}</span>`:S.offline?`<span class="small muted">${L('Needs a connection.','इंटरनेट लागते.')}</span>`:''}</article>`}).join('')}</div>`}
+function quoteForm(id){const l=S.lots.find(x=>x.id===id),rs_=S.reqs.filter(r=>r.own===S.user&&live(r)&&r.gp===l.gp&&r.pr===l.pr&&r.day===l.day);const r0=rs_[0];
+ show(`<h2 id="mt">${t('Send quote')} · ${l.id}</h2><p class="muted">${pn(l.pr)} · ${t(GPS[l.gp])} · ${qq(l.open)} ${t('open')}</p>
+ <form id="qF" novalidate><div class="fgrid">
+ <label class="f" for="q_r">${L('Linked request','जोडलेली मागणी')}<select class="inp" id="q_r">${rs_.map(r=>`<option value="${r.id}">${r.id} · ${qq(r.open)} · ${t('Expires')} ${tm(r.exp)}</option>`).join('')}</select></label>
+ <label class="f" for="q_rate">${t('Rate')} ₹/${t('q')}<input class="inp num" id="q_rate" inputmode="decimal" value="2300"></label>
+ <label class="f" for="q_kg">${t('Quantity')} (${t('q')})<input class="inp num" id="q_kg" inputmode="decimal" value="${nf(Math.min(l.open,r0?r0.open:0)/100).replace(/[^\d.०-९]/g,'')}"></label>
+ <label class="f" for="q_terms">${t('Pickup')}<select class="inp" id="q_terms"><option value="farm">${t('Farm pickup')}</option><option value="market">${t('Delivered to market')}</option></select></label>
+ <label class="f" for="q_exp">${t('Expires')} (IST)<input class="inp" type="time" id="q_exp" value="16:00"></label></div>
+ <div class="err" id="qE" role="alert" style="margin-top:10px"></div>
+ <p class="small muted">${L('Only you and the farmer will see this quote.','हा दर फक्त तुम्हाला व शेतकऱ्याला दिसेल.')}</p>
+ <div class="row"><button class="btn dem" type="submit" data-v="${l.id}" id="qSub">${t('Send quote')}</button><button class="btn alt" type="button" data-a="close">${t('Cancel')}</button></div></form>`)}
+function sendQuote(lid){const l=S.lots.find(x=>x.id===lid),r=S.reqs.find(x=>x.id===$('#q_r').value),rate=norm($('#q_rate').value),kq=norm($('#q_kg').value),ex=$('#q_exp').value;let err='';
+ if(!r)err=L('Choose a linked request.','जोडलेली मागणी निवडा.');
+ else if(!/^\d+(\.\d{1,2})?$/.test(rate)||+rate<=0)err=L('Rate must be a positive number with up to 2 decimals.','दर धन संख्या (२ दशांश पर्यंत) हवा.');
+ else if(!/^\d+(\.\d{1,4})?$/.test(kq)||+kq<=0)err=L('Quantity must be more than zero.','प्रमाण शून्यापेक्षा जास्त हवे.');
+ else if(+kq*100>Math.min(l.open,r.open))err=L(`Quantity must fit both open balances (max ${nf(Math.min(l.open,r.open)/100)} q).`,`प्रमाण दोन्ही उघड्या शिल्लकमध्ये बसायला हवे (कमाल ${nf(Math.min(l.open,r.open)/100)} क्विंटल).`);
+ else if(!ex||TODAY+'T'+ex>[l.exp,r.exp].sort()[0]||TODAY+'T'+ex<=NOW)err=L('Expiry must be after now and no later than the lot or request.','मुदत आत्तानंतर आणि लॉट/मागणीपेक्षा आधी हवी.');
+ if(err){$('#qE').textContent=err;return}
+ S.quotes.forEach(x=>{if(x.lot===lid&&x.by===S.user&&x.st==='open')x.st='superseded'});
+ const id='Q'+String(S.nextQ++).padStart(2,'0');S.quotes.push({id,lot:lid,req:r.id,by:S.user,rate:+rate,kg:Math.round(+kq*100),terms:$('#q_terms').value,exp:TODAY+'T'+ex,st:'open'});
+ audit(`Quote ${id} on ${lid} linked to ${r.id}: ${kq} q at ₹${rate}`);hide();toast(L(`Quote ${id} sent privately. Demand and sold volume do not change.`,`दर ${id} खाजगीरित्या पाठवला. मागणी व विक्री प्रमाण बदलत नाही.`));render()}
+
+/* ---------- S07 offers & comparison ---------- */
+function cmpMk(c){const ms=mkFor(c).filter(m=>ref(c,m)).sort((a,b)=>ref(c,b)-ref(c,a));const h=ms.includes('BAR')?'BAR':ms[ms.length-1];return [h,...ms.filter(m=>m!==h).slice(0,1)]}
+function cmpBlock(qt){const l=S.lots.find(x=>x.id===qt.lot),q=qt.kg/100;
+ const rows=[...cmpMk(l.pr).map(m=>({k:m,lab:L(mkShort(m)+' reference',mkShort(m)+' संदर्भ'),sub:t('Delivered to market'),rate:ref(l.pr,m)})),{k:qt.id,lab:(qt.terms==='farm'?t('Farm pickup'):t('Delivered to market'))+' · '+L('quote','दर'),sub:esc(un(qt.by))+' · '+qt.id,rate:qt.rate,quote:1}];
+ if(S.costs[qt.id]===undefined)S.costs[qt.id]='';
+ for(const r of rows){r.gross=Math.round(q*r.rate*100)/100;const c=norm(S.costs[r.k]);r.cost=c===''||isNaN(+c)?null:+c;r.net=r.cost==null?null:Math.round((r.gross-r.cost)*100)/100}
+ const ok=rows.every(r=>r.net!=null),best=ok?rows.reduce((a,b)=>b.net>a.net?b:a):null,mx=Math.max(...rows.map(r=>r.gross));
+ const hiRef=rows.filter(r=>!r.quote).reduce((a,b)=>b.rate>a.rate?b:a);
+ let msg=L('Enter every seller cost, including zero, to rank the options.','पर्याय क्रमाने लावण्यासाठी प्रत्येक खर्च (शून्यसह) भरा.');
+ if(ok){const sec=rows.filter(r=>r!==best).reduce((a,b)=>b.net>a.net?b:a);msg=L(`${best.lab} leaves ${rs(best.net-sec.net)} more than ${sec.lab} after your costs.`,`खर्च वजा करून ${best.lab} मध्ये ${sec.lab} पेक्षा ${rs(best.net-sec.net)} जास्त राहतात.`)+(best!==hiRef?' '+L('The highest reference price does not give the highest estimate.','सर्वाधिक संदर्भ भावाने सर्वाधिक अंदाज मिळत नाही.'):'')}
+ return `<div class="row" style="justify-content:space-between"><h2>${t('Compare what you keep')} · ${qq(qt.kg)}</h2><button class="btn sm gold" data-a="demoCosts" data-v="${qt.id}">${t('Fill demo costs')}</button></div>
+ <p class="muted small">${L('Equal quantity for every option. Gross = quantity × rate. Net = gross − transport, handling and other seller costs.','प्रत्येक पर्यायासाठी समान प्रमाण. एकूण = प्रमाण × दर. निव्वळ = एकूण − वाहतूक, हमाली व इतर खर्च.')} ${L('Reference date','संदर्भ दिनांक')} ${dl(TODAY)}.</p>
+ <div class="cmp" id="cmpOut"><div class="cr hd small muted" style="border:0;background:none"><span>${L('Option','पर्याय')}</span><span class="r">${t('Rate')}</span><span class="r">${t('Gross')}</span><span>${t('Seller costs')}</span><span>${t('Estimated net')}</span></div>
+ ${rows.map(r=>`<div class="cr ${best===r?'best':''}"><span class="lab">${best===r?'★ ':''}${r.lab}<br><span class="small muted" style="font-weight:400">${r.sub}</span></span><span class="num"><span class="k">${t('Rate')}</span>${rs(r.rate)}</span><span class="num"><span class="k">${t('Gross')}</span>${rs(r.gross)}</span>
+ <label><span class="k">${t('Seller costs')}</span><span class="sr">${t('Seller costs')} ${r.lab}</span><input class="inp num" data-cost="${r.k}" data-q="${qt.id}" inputmode="decimal" placeholder="₹" value="${esc(S.costs[r.k])}" style="min-height:44px"></label>
+ <span><span class="k">${t('Estimated net')}</span><b class="num" style="font-size:18px">${r.net==null?L('Cost missing','खर्च बाकी'):rs(r.net)}</b><div style="height:8px;border-radius:4px;background:var(--panel2);margin-top:4px;overflow:hidden"><div style="height:100%;width:${r.net==null?0:(r.net/mx*100).toFixed(1)}%;background:${best===r?'var(--ok)':'var(--ink2)'}"></div></div></span></div>`).join('')}
+ <div class="banner ${ok?'ok':'warn'}" style="margin:4px 0 0">${msg}</div><p class="small muted">${L('Estimates, not guaranteed prices. No payment, auction or delivery booking happens in the portal.','हे अंदाज आहेत, हमी भाव नाही. पोर्टलवर पेमेंट, लिलाव किंवा वाहतूक बुकिंग होत नाही.')}</p></div>`}
+function V_offers(){
+ if(S.role==='buyer'){const mine=S.quotes.filter(x=>x.by===S.user);
+  return `<div class="hero"><div><span class="kicker">${t('Offers')}</span><h1>${L(`${mine.filter(x=>x.st==='open').length} open quotes sent`,`${dig(mine.filter(x=>x.st==='open').length)} उघडे दर पाठवले`)}</h1></div><a class="btn dem" href="#buy">${t('Open lots')} →</a></div>
+  ${mine.length?`<div class="q">${mine.map(x=>{const l=S.lots.find(y=>y.id===x.lot);const st=x.st==='open'&&x.exp<=NOW?'expired':x.st;return `<div class="qi"><span><b>${x.id}</b> · ${pn(l.pr)} · ${l.id} · ${x.req}<br><span class="small muted">${qq(x.kg)} × ${rs(x.rate)} · ${x.terms==='farm'?t('Farm pickup'):t('Delivered to market')} · ${t('Expires')} ${tm(x.exp)}</span></span><span class="row"><span class="pill ${st}">${t(st)}</span>${st==='open'?`<button class="btn sm bad" data-a="wdQuote" data-v="${x.id}">${t('Withdraw')}</button>`:''}</span></div>`}).join('')}</div>`:`<div class="empty"><b>${t('No matching records')}</b>${L('Send a quote from Buy.','खरेदी विभागातून दर पाठवा.')}</div>`}`}
+ const myLots=S.lots.filter(l=>l.own===S.user).map(l=>l.id),qs=S.quotes.filter(x=>myLots.includes(x.lot));
+ const open=qs.filter(x=>x.st==='open'&&x.exp>NOW);let cur=open.find(x=>x.id===S.cmp)||open[0];
+ return `<div class="hero"><div><span class="kicker">${t('Buyer quotes')}</span><h1>${open.length?L(`${open.length} private quote${open.length>1?'s':''} waiting for you`,`${dig(open.length)} खाजगी दर तुमची वाट पाहत आहेत`):L('No open quotes yet','अजून उघडे दर नाहीत')}</h1><p>${L('Only you and the buyer see these terms. Declining closes the quote only.','या अटी फक्त तुम्हाला व खरेदीदाराला दिसतात. नाकारल्याने फक्त तो दर बंद होतो.')}</p></div></div>
+ ${qs.length?`<div class="q" style="margin-bottom:26px">${qs.map(x=>{const l=S.lots.find(y=>y.id===x.lot);const st=x.st==='open'&&x.exp<=NOW?'expired':x.st;const live_=st==='open';return `<div class="qi" style="${cur&&cur.id===x.id?'outline:3px solid var(--gold)':''}"><span><b>${x.id}</b> · ${pn(l.pr)} · ${l.id}<br><span class="small muted">${esc(un(x.by))} · ${qq(x.kg)} × ${rs(x.rate)} · ${x.terms==='farm'?t('Farm pickup'):t('Delivered to market')} · ${t('Expires')} ${tm(x.exp)} IST</span></span><span class="row"><span class="pill ${st}">${t(st)}</span>${live_?`<button class="btn sm alt" data-a="cmpQ" data-v="${x.id}">${L('Compare','तुलना')}</button><button class="btn sm alt" data-a="decline" data-v="${x.id}">${t('Decline')}</button><button class="btn sm" data-a="sale" data-v="${x.id}" ${S.offline?'disabled':''}>${t('Record sale')}</button>`:''}</span></div>`}).join('')}</div>`:`<div class="empty" style="margin-bottom:26px"><b>${t('No matching records')}</b>${L('When a buyer quotes on your lot it appears here. Try signing in as buyer B01 and quoting on your lot.','खरेदीदाराने दर दिल्यास तो इथे दिसेल. B01 खरेदीदार म्हणून साइन इन करून तुमच्या लॉटवर दर देऊन पहा.')}</div>`}
+ ${cur?`<section class="card" id="cmpCard">${cmpBlock(cur)}</section>`:''}`}
+function saleForm(qid){const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.id===qt.lot);
+ show(`<h2 id="mt">${t('Record sale')} · ${qt.id}</h2><p class="muted">${L('Record only after the goods are sold. Confirm once.','माल विकल्यानंतरच नोंदवा. एकदाच खात्री करा.')}</p>
+ <form id="saleF" novalidate data-v="${qid}"><div class="fgrid"><label class="f" for="x_q">${L('Actual quantity','प्रत्यक्ष प्रमाण')} (${t('q')})<input class="inp num" id="x_q" inputmode="decimal" value="${dig(5)}"></label>
+ <label class="f" for="x_r">${L('Realised rate','मिळालेला दर')} ₹/${t('q')}<input class="inp num" id="x_r" inputmode="decimal" value="${qt.rate}"></label>
+ <label class="f">${t('Date')}<input class="inp" value="${dl(TODAY)} ${dig(2026)}" disabled></label></div>
+ <div class="err" id="xE" role="alert"></div><div class="banner info small" id="xPrev" style="margin-top:12px"></div>
+ <div class="row"><button class="btn" type="submit" id="xSub">${t('Confirm')}</button><button class="btn alt" type="button" data-a="close">${t('Cancel')}</button></div></form>`);salePrev(qid)}
+function salePrev(qid){const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.id===qt.lot),b=bal(l.gp,l.pr,l.day),v=+norm($('#x_q').value)||0;
+ $('#xPrev').innerHTML=`${t('Supply')} ${nf(b.s)} → <b>${nf(Math.max(0,b.s-v))}</b> ${t('q')} · ${t('Demand')} ${nf(b.d)} → <b>${nf(Math.max(0,b.d-v))}</b> ${t('q')} · ${L('quote closes after use','वापरल्यावर दर बंद होतो')}`}
+function confirmSale(qid,btn){const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.id===qt.lot),r=S.reqs.find(x=>x.id===qt.req);const v=norm($('#x_q').value),rate=norm($('#x_r').value);let err='';
+ if(qt.st!=='open'){const s=S.sales.find(x=>x.q===qid);err=s?L(`Already recorded. Original receipt ${s.id} returned.`,`आधीच नोंदवले. मूळ पावती ${s.id}.`):L('This quote is closed.','हा दर बंद आहे.')}
+ else if(!/^\d+(\.\d{1,4})?$/.test(v)||+v<=0)err=L('Quantity must be more than zero.','प्रमाण शून्यापेक्षा जास्त हवे.');
+ else if(+v*100>Math.min(qt.kg,l.open,r.open))err=L(`Cannot exceed the quoted ${nf(qt.kg/100)} q or open balances.`,`दिलेल्या ${nf(qt.kg/100)} क्विंटल किंवा उघड्या शिल्लकपेक्षा जास्त नाही.`);
+ else if(!/^\d+(\.\d{1,2})?$/.test(rate)||+rate<=0)err=L('Enter the realised rate.','मिळालेला दर भरा.');
+ if(err){$('#xE').textContent=err;return}
+ btn.disabled=true;const kg=Math.round(+v*100);const pv=bal(l.gp,l.pr,l.day);S.prev[l.gp+l.pr+l.day]={d:pv.d,s:pv.s};
+ l.open-=kg;r.open-=kg;if(l.open===0)l.st='sold';if(r.open===0)r.st='closed';qt.st='used';
+ const id='S'+String(S.nextS++).padStart(2,'0');S.sales.push({id,q:qid,lot:l.id,req:r.id,gp:l.gp,pr:l.pr,day:l.day,kg,rate:+rate,by:S.user,t:'10:00',farmerReported:1});
+ S.quotes.forEach(x=>{if(x.lot===l.id&&x.st==='open'&&x.kg>l.open)x.st='closed'});
+ audit(`Sale ${id} confirmed on ${qid}: ${v} q at ₹${rate} (farmer-reported)`);
+ const b=bal(l.gp,l.pr,l.day);
+ show(`<div class="stamp" style="color:var(--ok);font-size:16px">${L('RECEIPT','पावती')} ${id}</div><h2 id="mt" style="margin-top:12px">${L('Sale recorded','विक्री नोंदवली')}</h2>
+ <p class="big num">${qq(kg)} × ${rs(+rate)}</p><p>${L('Value','रक्कम')} <b>${rs(Math.round(kg/100*rate*100)/100)}</b> · ${L('farmer-reported','शेतकऱ्याने नोंदवलेले')} · ${qid}</p>
+ <div class="banner ok">${t('Supply')} ${nf(b.s)} ${t('q')} · ${t('Demand')} ${nf(b.d)} ${t('q')} · ${t('Sold')} ${nf(b.sold)} ${t('q')}</div>
+ <div class="row"><button class="btn alt sm" data-a="saleRetry" data-v="${id}">${L('Retry confirmation','पुन्हा पाठवा')}</button><button class="btn bad sm" data-a="saleAgain" data-v="${qid}">${L('Sell same quote again','तोच दर पुन्हा विका')}</button><a class="btn" href="#balance" data-a="close">${t('Balance')} →</a></div>`);save()}
+
+/* ---------- S08 GP desk ---------- */
+function gpRows(gp){return CROPS.filter(c=>{const b=bal(gp,c,TODAY);return b.d||b.s||S.sales.some(x=>x.gp===gp&&x.pr===c)}).map(c=>{const b=bal(gp,c,TODAY);const ss=S.sales.filter(x=>x.gp===gp&&x.pr===c&&!x.rev);const val=ss.reduce((a,x)=>a+x.kg/100*x.rate,0),q=ss.reduce((a,x)=>a+x.kg/100,0);return{gp,c,...b,real:q?Math.round(val/q*100)/100:null,modal:ref(c,refMk(c)),mm:refMk(c)}})}
+function V_gp(){const gp=USERS[S.user].gps[0],rows=gpRows(gp),cov=gp==='PIM'?{n:146,d:412}:{n:88,d:null};
+ const sold=rows.reduce((a,r)=>a+r.sold,0),appsP=S.apps.filter(a=>a.st==='pending');
+ const real=rows.filter(r=>r.real&&r.modal);
+ return `<div class="hero"><div><span class="kicker">${t('GP desk')} · ${t(GPS[gp])}</span><h1>${L(`${t(GPS[gp])} today: ${nf(rows[0].s)} q onion listed against ${nf(rows[0].d)} q wanted`,`${t(GPS[gp])} आज: ${nf(rows[0].d)} क्विंटल कांद्याच्या मागणीसमोर ${nf(rows[0].s)} क्विंटल नोंद`)}</h1><p>${L('Scope','व्याप्ती')}: ${t(GPS[gp])} ${L('only','फक्त')} · ${dl(addD(TODAY,-6))}–${dl(TODAY)} · ${L('last refresh','शेवटचे अद्यतन')} ${dig('10:00')} IST · ${L('portal coverage only','फक्त पोर्टल व्याप्ती')}</p></div><div class="row"><button class="btn gold" data-a="export" data-v="json">${t('Export')} JSON</button><button class="btn alt" data-a="export" data-v="csv">CSV</button></div></div>
+ <div class="grid g3 kpi" style="margin-bottom:26px">
+  <div class="card"><span class="muted small">${t('Registration coverage')}</span><div class="big num">${cov.d?nf(Math.round(cov.n/cov.d*1000)/10)+'%':nf(cov.n)}</div><span class="small">${cov.d?`${nf(cov.n)} / ${nf(cov.d)} ${L('eligible farmers','पात्र शेतकरी')}`:L('registered · coverage unavailable (no approved eligible count)','नोंदणीकृत · व्याप्ती उपलब्ध नाही')}</span></div>
+  <div class="card"><span class="muted small">${t('Registered buyers')}</span><div class="big num">${nf(2)}</div><span class="small">${L('verified','प्रमाणित')} · ${nf(appsP.length)} ${L('pending reported separately','प्रलंबित वेगळे')}</span></div>
+  <div class="card"><span class="muted small">${t('Volume sold')}</span><div class="big num">${nf(sold)} <span class="unit" style="font-size:18px">${t('q')}</span></div><span class="small">${L('farmer-reported, net of reversals','शेतकऱ्याने नोंदवलेले')}</span></div>
+  <div class="card"><span class="muted small">${t('Realised price')}</span><div class="big num">${real.length?rs(real[0].real):'—'}</div><span class="small">${real.length?L(`vs same-day modal ${rs(real[0].modal)} (${nf(Math.round((real[0].real-real[0].modal)/real[0].modal*1000)/10)}%)`,`समान दिवसाच्या सरासरी ${rs(real[0].modal)} च्या तुलनेत`):L('No sales yet. Query succeeded, so zero is real.','अजून विक्री नाही. माहिती यशस्वी, म्हणून शून्य खरे.')}</span></div>
+ </div>
+ <section class="card" style="margin-bottom:26px"><h2>${L('Open quantities by crop','पिकानुसार उघडे प्रमाण')}</h2><div class="scroll"><table class="stack" style="margin-top:12px"><thead><tr><th>${t('Crop')}</th><th class="r">${t('Supply')} ${t('q')}</th><th class="r">${t('Demand')} ${t('q')}</th><th class="r">${t('Gap')}</th><th class="r">${t('Sold')} ${t('q')}</th><th class="r">${t('Modal price')}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${pn(r.c)}</td><td class="r">${nf(r.s)}</td><td class="r">${nf(r.d)}</td><td class="r">${r.g>0?'+':''}${nf(r.g)}</td><td class="r">${nf(r.sold)}</td><td class="r">${rs(r.modal)} <span class="small muted">${r.mm}</span></td></tr>`).join('')}</tbody></table></div>
+ <p class="small muted">${t('Feed health')}: ${MKS.map(m=>`${t(MK[m])} <span class="pill ${fresh(m)}">${t(fresh(m))}</span>`).join(' · ')}</p></section>
+ <div class="grid g2">
+ <section class="card"><h2>${t('Buyer applications')}</h2><div class="q" style="margin-top:12px">${S.apps.map(a=>`<div class="qi"><span><b>${esc(a.name)}</b> · ${a.id}<br><span class="small muted">${esc(a.proof)} · ${L('submitted by','सादर करणारे')} ${a.by}</span></span><span class="row"><span class="pill ${a.st}">${t(a.st)}</span>${a.st==='pending'?`<button class="btn sm" data-a="app" data-v="${a.id}|verified">${t('Approve')}</button><button class="btn sm bad" data-a="app" data-v="${a.id}|rejected">${t('Reject')}</button>`:''}</span></div>`).join('')}</div><p class="small muted">${L('A second operator reviews applications submitted by the first.','पहिल्या ऑपरेटरने सादर केलेले अर्ज दुसरा तपासतो.')}</p></section>
+ <section class="card"><h2>${t('Flagged lots')}</h2><div class="q" style="margin-top:12px">${S.flags.map(f=>{const l=S.lots.find(x=>x.id===f.lot);return `<div class="qi"><span><b>${f.lot}</b> · ${pn(l.pr)} ${qq(l.open)}<br><span class="small muted">${esc(f.why)}</span></span><span class="row"><span class="pill ${l.hid?'hidden':'open'}">${l.hid?t('hidden'):t('open')}</span><button class="btn sm ${l.hid?'alt':'bad'}" data-a="flag" data-v="${f.id}">${l.hid?t('Restore'):t('Hide')}</button></span></div>`}).join('')}</div><p class="small muted">${L('Hiding removes the lot from public totals at once.','लपवल्यावर लॉट लगेच सार्वजनिक बेरजेतून निघतो.')}</p></section>
+ <section class="card"><h2>${t('Assist a farmer')}</h2><p class="muted small">${L('Start a farmer-approved session. The farmer stays the owner; you are recorded as the actor.','शेतकऱ्याच्या परवानगीने सत्र सुरू करा. मालक शेतकरीच राहतो; तुमची नोंद कर्ता म्हणून.')}</p>
+  <label class="f" for="asF">${t('Farmer')}<select class="inp" id="asF"><option value="F01">${esc(un('F01'))} · ${USERS.F01.ph}</option></select></label>
+  <label class="row" style="margin:12px 0;font-weight:600"><input type="checkbox" id="asC" style="width:24px;height:24px"> ${L('Farmer verified the phone code and agrees','शेतकऱ्याने फोन कोड पडताळला व संमती दिली')}</label>
+  <button class="btn" data-a="assist">${L('Start assisted listing','मदतीने नोंद सुरू करा')}</button></section>
+ <section class="card"><h2>${L('Sale corrections','विक्री दुरुस्ती')}</h2>${S.sales.length?`<div class="q" style="margin-top:12px">${S.sales.map(s=>`<div class="qi"><span><b>${s.id}</b> · ${pn(s.pr)} ${qq(s.kg)} × ${rs(s.rate)}</span><span class="pill ${s.rev?'withdrawn':'closed'}">${s.rev?L('reversed','उलटवले'):L('recorded','नोंदवले')}</span></div>`).join('')}</div>`:`<div class="empty" style="margin-top:12px"><b>${L('Queue empty','रांग रिकामी')}</b>${L('Farmers request corrections with a reason.','शेतकरी कारणासह दुरुस्ती मागतात.')}</div>`}</section>
+ </div>`}
+function exportData(fmt){const gp=USERS[S.user].gps[0],rows=gpRows(gp);const gen='2026-12-15T10:00:00+05:30';
+ const data={generated_at:gen,actor_role:'gp_operator',filters:{gp,date_from:addD(TODAY,-6),date_to:TODAY,products:rows.map(r=>r.c).join(','),comparison_market:'BAR (or first market trading the crop)'},unit:'q',row_count:rows.length,simulated:true,rows:rows.map(r=>({gp:r.gp,product:r.c+'-A',day:TODAY,open_supply_q:r.s,open_demand_q:r.d,gap_q:r.g,sold_q:r.sold,realised_rate:r.real,benchmark_modal:r.modal}))};
+ const txt=fmt==='json'?JSON.stringify(data,null,2):'# generated_at='+gen+'; gp='+gp+'; range='+data.filters.date_from+'..'+TODAY+'; unit=q; simulated=true\n'+'gp,product,day,open_supply_q,open_demand_q,gap_q,sold_q,realised_rate,benchmark_modal\n'+data.rows.map(r=>[r.gp,r.product,r.day,r.open_supply_q,r.open_demand_q,r.gap_q,r.sold_q,r.realised_rate??'',r.benchmark_modal].join(',')).join('\n');
+ audit(`Exported ${fmt.toUpperCase()} for ${gp}: ${rows.length} rows, no contact data`);
+ show(`<h2 id="mt">${t('Export')} ${fmt.toUpperCase()} · ${t(GPS[gp])}</h2><p class="small muted">${L('Same calculation as the screen. Aggregates only, no names or phone numbers. Downloads are blocked in this preview, so copy the file instead.','स्क्रीनसारखीच गणना. फक्त बेरीज, नावे किंवा फोन नाहीत. या पूर्वावलोकनात डाउनलोड बंद आहे, म्हणून कॉपी करा.')}</p><pre id="exTxt">${esc(txt)}</pre><div class="row"><button class="btn gold" data-a="copy">${t('Copy')}</button><button class="btn alt" data-a="close">${t('Close')}</button></div>`);save()}
+
+/* ---------- S09 admin ---------- */
+function V_admin(){
+ return `<div class="hero"><div><span class="kicker">${t('Admin')}</span><h1>${S.feeds.PUN.st==='delayed'?L('Pune feed missed its update window','पुणे स्रोताची अद्यतन वेळ चुकली'):L('Both market feeds are fresh','दोन्ही बाजार स्रोत ताजे आहेत')}</h1><p>${L('Simulated imports. Every sensitive action asks for a reason and lands in the audit history.','नमुना आयात. प्रत्येक संवेदनशील कृतीसाठी कारण लागते व ते लेखापरीक्षण इतिहासात जाते.')}</p></div></div>
+ <div class="grid g2" style="margin-bottom:26px">${MKS.map(m=>{const f=S.feeds[m],bs=S.batches.filter(b=>b.m===m);return `<section class="card"><div class="row" style="justify-content:space-between"><h2>${t(MK[m])}</h2><span class="pill ${f.st}">● ${t(f.st)}</span></div>
+  <dl class="meta"><dt>${L('Last retrieval','शेवटचे आणले')}</dt><dd>${dl(TODAY)} ${dig(f.chk)} IST</dd><dt>${L('Latest trade date','नवीनतम व्यवहार दिनांक')}</dt><dd>${dl(TODAY)}</dd><dt>${L('Accepted / rejected','स्वीकारले / नाकारले')}</dt><dd>${nf(bs.reduce((a,b)=>a+b.acc,0))} / ${nf(bs.reduce((a,b)=>a+b.rej,0))}</dd><dt>${L('Unresolved mappings','न सुटलेल्या जोडण्या')}</dt><dd>${nf(S.quar.filter(q=>q.m===m).length)}</dd></dl>
+  <div class="row" style="margin-top:14px"><button class="btn sm alt" data-a="replayB" data-v="${m}">${L('Replay batch','बॅच पुन्हा चालवा')}</button><button class="btn sm alt" data-a="badB" data-v="${m}">${L('Import file with bad row','चुकीच्या ओळीसह फाइल')}</button>${m==='PUN'?`<button class="btn sm ${f.st==='delayed'?'':'bad'}" data-a="feed">${f.st==='delayed'?L('Reconnect feed','स्रोत पुन्हा जोडा'):L('Disconnect feed','स्रोत तोडा')}</button>`:''}</div></section>`}).join('')}</div>
+ <section class="card" style="margin-bottom:26px"><h2>${t('Import batches')}</h2><div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>${L('Batch','बॅच')}</th><th>${L('Checksum','चेकसम')}</th><th class="r">${L('Accepted','स्वीकारले')}</th><th class="r">${L('Rejected','नाकारले')}</th><th>${L('Time','वेळ')}</th><th>${L('Note','टीप')}</th></tr></thead><tbody>${S.batches.map(b=>`<tr><td><b>${b.id}</b></td><td><code>${b.sum}</code></td><td class="r">${nf(b.acc)}</td><td class="r">${nf(b.rej)}</td><td>${dig(b.t)}</td><td>${esc(b.note)}</td></tr>`).join('')}</tbody></table></div>
+ ${S.quar.length?`<h3 style="margin-top:18px">${t('Quarantined rows')}</h3><div class="q" style="margin-top:8px">${S.quar.map(q=>`<div class="qi"><span><b>${q.b} · ${L('row','ओळ')} ${q.row}</b> · <code>${q.reason}</code><br><span class="small muted">${esc(q.raw)}</span></span><span class="pill rejected">${L('quarantined','वेगळी ठेवली')}</span></div>`).join('')}</div><p class="small muted">${L('The last good price keeps its original date. A modal price is never invented from min and max.','शेवटचा योग्य भाव त्याच्या मूळ दिनांकासह राहतो. किमान-कमाल वरून सरासरी भाव तयार केला जात नाही.')}</p>`:''}</section>
+ <div class="grid g2">
+ <section class="card" style="grid-column:1/-1"><h2>${t('Crop and market mapping')}</h2><div class="scroll mapscroll"><table class="stack" style="margin-top:10px"><thead><tr><th>${L('External key','बाह्य की')}</th><th>${t('Crop')}</th><th>${L('Market','बाजार')}</th><th>${t('Unit')}</th><th>${L('Rev','आवृत्ती')}</th></tr></thead><tbody>${[...MKS.flatMap(m=>CROPS.filter(c=>BASE[c][m]).map(c=>[m+':'+PR[c].k+':A',c,m,m==='PUN'&&c==='TO'?'INR/kg → q':'INR/q'])),['PUN:ONION:RED:B','ON','PUN','INR/q'],['LSL:ONION:RED:B','ON','LSL','INR/q']].map(r=>`<tr><td><code>${r[0]}</code></td><td>${pn(r[1])}</td><td>${r[2]}</td><td>${r[3]}</td><td>${dig(1)}</td></tr>`).join('')}</tbody></table></div></section>
+ <section class="card"><h2>${t('Role grants')}</h2><div class="q" style="margin-top:10px">${S.grants.map(g=>`<div class="qi"><span><b>${esc(un(g.u)||g.u)}</b> · ${g.u}</span><span class="small">${t(ROLE[g.role])} · ${esc(g.gp)}</span></div>`).join('')}</div>
+  <form id="grF" class="fgrid" style="margin-top:14px" novalidate><label class="f" for="g_u">${L('User','वापरकर्ता')}<select class="inp" id="g_u">${Object.keys(USERS).map(k=>`<option value="${k}">${k} · ${esc(un(k))}</option>`).join('')}</select></label>
+  <label class="f" for="g_r">${L('Role','भूमिका')}<select class="inp" id="g_r">${['farmer','buyer','gp'].map(r=>`<option value="${r}">${t(ROLE[r])}</option>`).join('')}</select></label>
+  <label class="f" for="g_g">${t('Village')}<select class="inp" id="g_g">${Object.keys(GPS).map(k=>`<option value="${k}">${t(GPS[k])}</option>`).join('')}</select></label>
+  <label class="f" for="g_w">${t('Reason')} *<input class="inp" id="g_w" placeholder="${L('Required','आवश्यक')}"></label><div class="err" id="gE" role="alert"></div><button class="btn" type="submit">${L('Grant role','भूमिका द्या')}</button></form></section>
+ </div>
+ <section class="card" style="margin-top:26px"><h2>${t('Audit history')}</h2><div class="log" style="margin-top:12px">${S.audit.map(a=>`<div><b>${dig(a.t)}</b> · ${esc(a.a)} · ${esc(a.e)}</div>`).join('')}</div></section>`}
+
+/* ---------- S10 account ---------- */
+function V_account(){const dr=S.drafts.filter(d=>!S.user||d.own===S.user||d.act===S.user);
+ return `<div class="hero"><div><span class="kicker">${t('Account')}</span><h1>${S.user?esc(un(S.user)):t('Visitor')}</h1><p>${t(ROLE[S.role])}${S.user?' · '+USERS[S.user].ph:''}</p></div>${S.user?`<button class="btn bad" data-a="signout">${t('Shared device sign out')}</button>`:`<a class="btn gold" href="#sign-in">${t('Sign in')}</a>`}</div>
+ <div class="grid g2">
+ <section class="card"><h2>${t('Language')} · ${t('Theme')}</h2><div class="row" style="margin-top:14px"><span class="seg">${[['mr','मराठी'],['en','English']].map(([k,v])=>`<button class="${S.lang===k?'on':''}" data-a="setLang" data-v="${k}">${v}</button>`).join('')}</span>
+ <span class="seg">${[['light',t('Light')],['dark',t('Dark')],['auto',L('Device','उपकरण')]].map(([k,v])=>`<button class="${(document.documentElement.dataset.theme||'auto')===k?'on':''}" data-a="setTheme" data-v="${k}">${v}</button>`).join('')}</span></div>
+ <p class="small muted">${L('Your choice is remembered on this device. Switching language keeps the page and anything you typed.','तुमची निवड या उपकरणावर लक्षात राहते. भाषा बदलल्याने पान व भरलेली माहिती तशीच राहते.')}</p></section>
+ <section class="card"><h2>${t('Sync status')}</h2><p class="mid" style="margin-top:10px">${S.offline?'⚡ '+t('Offline'):'● '+t('Online')}</p><p class="small muted">${L('Public prices are cached with their dates. Private offers and sales always need a connection.','सार्वजनिक भाव दिनांकासह जतन असतात. खाजगी ऑफर व विक्रीसाठी इंटरनेट लागते.')}</p></section>
+ <section class="card"><h2>${t('Saved drafts')}</h2>${dr.length?`<div class="q" style="margin-top:12px">${dr.map(d=>`<div class="qi"><span><b>${d.id}</b> · ${pn(d.pr)} ${qq(d.kg)} · ${t(GPS[d.gp])}<br><span class="small muted">${t(d.st)} · ${L('not counted in village totals','गावाच्या बेरजेत मोजले नाही')}</span></span><span class="row"><button class="btn sm" data-a="syncD" data-v="${d.id}" ${S.offline||d.st==='draft'&&false?'disabled':''}>${L('Review & sync','तपासा व सिंक करा')}</button><button class="btn sm bad" data-a="discD" data-v="${d.id}">${L('Discard','काढून टाका')}</button></span></div>`).join('')}</div>`:`<div class="empty" style="margin-top:12px"><b>${L('No drafts','मसुदे नाहीत')}</b>${L('Go offline and list produce to see a pending draft.','ऑफलाइन जाऊन माल नोंदवल्यास प्रलंबित मसुदा दिसेल.')}</div>`}</section>
+ <section class="card"><h2>${t('Consent')}</h2>${[['notice',L('Privacy notice v1 accepted','गोपनीयता सूचना v1 स्वीकारली')],['assist',L('Allow GP operator to assist me','ग्रामपंचायत ऑपरेटरला मदत करू द्या')]].map(([k,v])=>`<label class="row" style="margin-top:12px;font-weight:600"><input type="checkbox" data-a="consent" data-v="${k}" ${S.consent[k]?'checked':''} style="width:24px;height:24px"> ${v}</label>`).join('')}
+ <h3 style="margin-top:20px">${t('Help')}</h3><p class="small">${L('GP help desk, Mon–Sat 10:00–17:00. Ask the Pimpali GP office for training.','ग्रामपंचायत मदत कक्ष, सोम–शनि १०:००–१७:००. प्रशिक्षणासाठी पिंपळी ग्रामपंचायत कार्यालयात विचारा.')}</p>
+ <button class="btn alt sm" data-a="reset">↺ ${t('Reset demo')}</button></section>
+ </div>`}
+function V_denied(r){return `<div class="empty" style="padding:60px 20px"><b style="font-size:34px">🔒 ${t('Access denied')}</b><p>${L(`Your current role cannot open “${t(NAMES[r])}”. Nothing private was loaded.`,`तुमच्या सध्याच्या भूमिकेला “${t(NAMES[r])}” उघडता येत नाही. कोणतीही खाजगी माहिती लोड झाली नाही.`)}</p><div class="row" style="justify-content:center;margin-top:14px"><a class="btn" href="#markets">${t('Market prices')}</a><button class="btn gold" data-a="signFor" data-v="${r}">${t('Sign in')}</button></div></div>`}
+const V={markets:V_markets,balance:V_balance,'sign-in':V_signin,sell:V_sell,'my-lots':V_mylots,buy:V_buy,offers:V_offers,gp:V_gp,admin:V_admin,account:V_account};
+
+/* ---------- after render ---------- */
+let trendRO;
+function after(r){
+ if(r==='markets'&&$('#trend')){drawTrend();if(trendRO)trendRO.disconnect();trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('#trend'))}
+ if(r==='balance'){const bm=$('#beam');if(bm&&S._ang){requestAnimationFrame(()=>requestAnimationFrame(()=>{bm.style.transform=`rotate(${S._ang.to}deg)`}))}
+  document.querySelectorAll('[data-from]').forEach(el=>{const a=+el.dataset.from,b=+el.dataset.to;if(a===b||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t0=performance.now();const st=n=>{const k=Math.min(1,(n-t0)/1100),e=1-(1-k)**3;el.textContent=nf(Math.round((a+(b-a)*e)*100)/100);if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)});
+  S.just=0}
+ if(r==='sell'){const ph=$('#s_photo');ph&&ph.addEventListener('change',()=>{const f=ph.files[0];if(!f)return;const u=URL.createObjectURL(f);$('#ph').innerHTML=`<div class="row" style="margin-top:12px"><img src="${u}" alt="" style="width:90px;height:90px;object-fit:cover;border-radius:12px;border:2px solid var(--line)"><span class="pill pending">${L('Private until scanned','स्कॅन होईपर्यंत खाजगी')}</span><button class="btn sm alt" type="button" id="phX">${L('Remove','काढा')}</button></div>`;$('#phX').onclick=()=>{ph.value='';$('#ph').innerHTML=''}})}
+}
+
+/* ---------- actions ---------- */
+const applyTheme=v=>{if(v==='auto'){delete document.documentElement.dataset.theme;try{localStorage.removeItem(TKEY)}catch(e){}}else{document.documentElement.dataset.theme=v;try{localStorage.setItem(TKEY,v)}catch(e){}}};
+const A={
+ go:v=>{location.hash=v},
+ lang:()=>{S.lang=S.lang==='mr'?'en':'mr';render(false)},setLang:v=>{S.lang=v;render(false)},
+ theme:()=>{const cur=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');applyTheme(cur==='dark'?'light':'dark');render(false)},
+ setTheme:v=>{applyTheme(v);render(false)},
+ net:()=>{S.offline=!S.offline;if(!S.offline&&S.drafts.some(d=>d.st==='pending'))toast(L('Back online. Pending drafts are waiting for your review in Account.','पुन्हा ऑनलाइन. प्रलंबित मसुदे खाते विभागात तपासणीसाठी आहेत.'));else toast(S.offline?t('Offline, showing saved data'):t('Online'));render(false)},
+ reset:()=>{const l=S.lang;S=seed();S.lang=l;sg={u:null,step:1,err:''};sf={pr:'ON',qty:'12',unit:'q',day:TODAY,exp:'23:59',ask:'',notes:'',photo:''};lastLang='';toast(L('Demo reset to 10:00 IST starting data.','डेमो १०:०० IST च्या सुरुवातीच्या माहितीवर रीसेट.'));location.hash='markets';render()},
+ crop:v=>{S.crop=v;render(false)},grade:v=>{S.grade=v;render(false)},range:v=>{S.range=+v;render(false)},tbl:()=>{S.tbl=!S.tbl;render(false)},
+ resetF:()=>{S.crop='ON';S.grade='A';S.date=TODAY;render(false)},
+ bcrop:v=>{S.bcrop=v;render(false)},bday:v=>{S.bday=v;render(false)},
+ pick:v=>{sg={u:v,step:2,err:''};render(false)},sgback:()=>{sg={u:null,step:1,err:''};render(false)},
+ signout:()=>{S.drafts=S.drafts.filter(d=>d.own!==S.user&&d.act!==S.user);S.user=null;S.role='visitor';S.assist=null;S.cmp=null;S.costs={};sg={u:null,step:1,err:''};toast(L('Signed out. Private drafts and screens were cleared from this device.','साइन आउट. खाजगी मसुदे व स्क्रीन या उपकरणावरून काढले.'));location.hash='markets';render()},
+ signFor:v=>{S.ret=v;location.hash='sign-in'},
+ close:()=>hide(),
+ draft:()=>{const {e,kg}=sellCheck();if(e.qty){toast(e.qty);return}S.drafts.push({id:'D'+S.nextD++,st:'draft',pr:sf.pr,kg,day:sf.day,exp:sf.day+'T'+sf.exp,ask:norm(sf.ask)?+norm(sf.ask):null,notes:sf.notes,own:owner(),act:S.user,gp:S.gp});toast(L('Draft saved on this device. It is not public.','मसुदा या उपकरणावर जतन. तो सार्वजनिक नाही.'));save()},
+ publish:(v,el)=>publish(el),
+ replay:()=>toast(L(`Same idempotency key: original receipt ${S.lastPub?S.lastPub.id:''} returned, no second lot.`,`तीच की: मूळ पावती ${S.lastPub?S.lastPub.id:''} परत, दुसरा लॉट नाही.`)),
+ lotf:v=>{S.lotf=v;render(false)},
+ editLot:v=>{const l=S.lots.find(x=>x.id===v),sold=l.total-l.open;show(`<h2 id="mt">${t('Edit')} ${l.id}</h2><p class="muted">${L('You can raise or lower the total, but not below what is already sold. Changing crop, village or day needs a new listing.','एकूण वाढवू किंवा कमी करू शकता, पण विकलेल्यापेक्षा कमी नाही. पीक, गाव किंवा दिवस बदलायचा असल्यास नवीन नोंद करा.')}</p><label class="f" for="el_q">${L('Total','एकूण')} (${t('q')})<input class="inp num" id="el_q" inputmode="decimal" value="${l.total/100}"></label><div class="err" id="elE"></div><div class="row" style="margin-top:12px"><button class="btn" data-a="saveLot" data-v="${v}">${t('Confirm')}</button><button class="btn alt" data-a="close">${t('Cancel')}</button></div>`)},
+ saveLot:v=>{const l=S.lots.find(x=>x.id===v),n=norm($('#el_q').value),sold=l.total-l.open;if(!/^\d+(\.\d{1,4})?$/.test(n)||+n*100<=sold||+n<=0){$('#elE').textContent=L('Enter a positive total above the sold amount.','विकलेल्यापेक्षा जास्त धन एकूण भरा.');return}const kg=Math.round(+n*100);l.open=kg-sold;l.total=kg;S.quotes.forEach(x=>{if(x.lot===v&&x.st==='open'&&x.kg>l.open)x.st='closed'});audit(`Edited ${v}: total ${kg} kg`);hide();render(false)},
+ wdLot:v=>{const l=S.lots.find(x=>x.id===v),b=bal(l.gp,l.pr,l.day);show(`<h2 id="mt">${t('Withdraw')} ${l.id}?</h2><p>${qq(l.open)} ${pn(l.pr)} ${L('will leave the village board.','गावाच्या फलकावरून निघेल.')}</p><div class="banner warn">${t('Supply')} ${nf(b.s)} → ${nf(b.s-l.open/100)} ${t('q')}</div><label class="f" for="wd_r">${t('Reason')}<input class="inp" id="wd_r" value="${L('Keeping for storage','साठवणुकीसाठी ठेवत आहे')}"></label><div class="row" style="margin-top:12px"><button class="btn bad" data-a="wdOk" data-v="${v}">${t('Withdraw')}</button><button class="btn alt" data-a="close">${t('Cancel')}</button></div>`)},
+ wdOk:v=>{const l=S.lots.find(x=>x.id===v);l.st='withdrawn';l.why=$('#wd_r').value||'—';S.quotes.forEach(x=>{if(x.lot===v&&x.st==='open')x.st='closed'});audit(`Withdrew ${v}: ${l.why}`);hide();toast(L('Lot withdrawn. Linked quotes were closed and both parties alerted.','लॉट मागे घेतला. संबंधित दर बंद व दोघांना सूचना.'));render(false)},
+ cmpLot:v=>{const q=S.quotes.find(x=>x.lot===v&&x.st==='open');S.cmp=q&&q.id},
+ newReq:()=>{const u=USERS[S.user];show(`<h2 id="mt">${L('New request','नवीन मागणी')}</h2><form id="rF" class="fgrid" novalidate><label class="f" for="r_g">${t('Village')}<select class="inp" id="r_g">${u.gps.map(g=>`<option value="${g}">${t(GPS[g])}</option>`).join('')}</select></label><label class="f" for="r_p">${t('Crop')}<select class="inp" id="r_p">${CROPS.map(k=>`<option value="${k}">${pn(k)} · A</option>`).join('')}</select></label><label class="f" for="r_q">${t('Quantity')} (${t('q')})<input class="inp num" id="r_q" inputmode="decimal" value="10"></label><label class="f" for="r_t">${L('Target rate (optional)','लक्ष्य दर (ऐच्छिक)')}<input class="inp num" id="r_t" inputmode="decimal"></label><div class="err" id="rE"></div><div class="row"><button class="btn dem" type="submit">${L('Post demand','मागणी टाका')}</button><button class="btn alt" type="button" data-a="close">${t('Cancel')}</button></div></form>`)},
+ closeReq:v=>{const r=S.reqs.find(x=>x.id===v);r.st='closed';S.quotes.forEach(x=>{if(x.req===v&&x.st==='open')x.st='closed'});audit(`Closed request ${v}`);render(false)},
+ quote:v=>quoteForm(v),
+ wdQuote:v=>{S.quotes.find(x=>x.id===v).st='withdrawn';audit(`Withdrew quote ${v}`);render(false)},
+ cmpQ:v=>{S.cmp=v;render(false);const c=$('#cmpCard');c&&c.scrollIntoView({behavior:'smooth',block:'start'})},
+ decline:v=>{S.quotes.find(x=>x.id===v).st='declined';audit(`Declined quote ${v}`);toast(L('Quote declined. The lot stays open.','दर नाकारला. लॉट उघडाच राहतो.'));render(false)},
+ demoCosts:v=>{const q=S.quotes.find(x=>x.id===v),l=S.lots.find(x=>x.id===q.lot);for(const m of cmpMk(l.pr))S.costs[m]=String(COST[m]);S.costs[v]='0';render(false)},
+ tm:v=>{const a=S.tm||[];S.tm=a.includes(v)?(a.length>1?a.filter(x=>x!==v):a):[...a,v];render(false)},
+ sale:v=>saleForm(v),
+ saleRetry:v=>toast(L(`Retry returned the original receipt ${v}. Nothing changed.`,`पुन्हा पाठवल्यावर मूळ पावती ${v}. काहीही बदलले नाही.`)),
+ saleAgain:v=>toast(L(`Refused: quote ${v} is already used. A new sale needs a new quote.`,`नाकारले: दर ${v} आधीच वापरला. नवीन विक्रीसाठी नवीन दर हवा.`)),
+ export:v=>exportData(v),
+ copy:()=>{const x=$('#exTxt').textContent;try{navigator.clipboard.writeText(x).then(()=>toast(L('Copied','कॉपी झाले')),()=>toast(L('Copy blocked. Select the text instead.','कॉपी बंद. मजकूर निवडा.')))}catch(e){toast(L('Copy blocked. Select the text instead.','कॉपी बंद. मजकूर निवडा.'))}},
+ app:v=>{const[id,st]=v.split('|');const a=S.apps.find(x=>x.id===id);if(a.by===S.user){toast(L('A second operator must review this.','दुसऱ्या ऑपरेटरने तपासायला हवे.'));return}a.st=st;audit(`Buyer application ${id} ${st} (reason: documents checked)`);render(false)},
+ flag:v=>{const f=S.flags.find(x=>x.id===v),l=S.lots.find(x=>x.id===f.lot);if(l.hid){if(l.st!=='open'||l.exp<=NOW){toast(L('Cannot restore: lot is no longer eligible.','पुन्हा दाखवता येत नाही: लॉट पात्र नाही.'));return}l.hid=false;audit(`Restored ${l.id} after ownership and expiry recheck`)}else{l.hid=true;audit(`Hid flagged ${l.id}: ${f.why}`)}render(false)},
+ assist:()=>{if(!$('#asC').checked){toast(L('The farmer must verify and agree first.','आधी शेतकऱ्याने पडताळणी व संमती द्यायला हवी.'));return}S.assist={f:$('#asF').value};audit(`Assisted session started for ${S.assist.f}`);location.hash='sell'},
+ endAssist:()=>{audit(`Assisted session ended for ${S.assist.f}`);S.assist=null;location.hash='gp';render()},
+ replayB:v=>{const b=S.batches.find(x=>x.m===v);audit(`Replayed ${b.id}: duplicate checksum, 0 new observations`);toast(L(`Duplicate checksum for ${b.id}. 0 observations added.`,`${b.id} साठी तोच चेकसम. ० नोंदी जोडल्या.`));render(false)},
+ badB:v=>{const id=v+'-1215b';if(S.batches.some(b=>b.id===id)){toast(L('This file was already imported.','ही फाइल आधीच आयात झाली.'));return}S.batches.push({id,m:v,sum:'c07d…9a11',acc:5,rej:1,t:'10:00',note:L('1 row quarantined','१ ओळ वेगळी')});S.quar.push({b:id,m:v,row:7,reason:'MIN_GT_MODAL',raw:v+',ONION,RED,A,2026-12-15,min=2400,modal=2200,max=2600'});audit(`Imported ${id}: 5 accepted, 1 rejected (MIN_GT_MODAL)`);render(false)},
+ feed:()=>{const f=S.feeds.PUN;f.st=f.st==='delayed'?'fresh':'delayed';if(f.st==='fresh')f.chk='10:00';audit(`Pune feed ${f.st==='delayed'?'disconnected: missed 09:30–10:00 window, steward alerted':'reconnected'}`);render(false)},
+ consent:v=>{S.consent[v]=!S.consent[v];audit(`Consent ${v} ${S.consent[v]?'granted':'withdrawn'}`);save()},
+ syncD:v=>{const d=S.drafts.find(x=>x.id===v);if(S.offline){toast(L('Still offline.','अजून ऑफलाइन.'));return}S.drafts=S.drafts.filter(x=>x.id!==v);publish(null,d)},
+ discD:v=>{S.drafts=S.drafts.filter(x=>x.id!==v);toast(L('Unsent draft discarded. The village total never included it.','न पाठवलेला मसुदा काढला. गावाच्या बेरजेत तो कधीच नव्हता.'));render(false)}
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;if(el.type==='checkbox'){A[el.dataset.a]&&A[el.dataset.a](el.dataset.v,el);return}
+ if(el.tagName!=='A')e.preventDefault();const f=A[el.dataset.a];f&&f(el.dataset.v,el);if(el.tagName==='A'&&el.dataset.a==='close')hide()});
+document.addEventListener('change',e=>{const el=e.target;
+ if(el.dataset.c==='gp'){S.gp=el.value;render(false);toast(L(`Showing ${t(GPS[S.gp])}. Figures refreshed for this village only.`,`${t(GPS[S.gp])} दाखवत आहे. फक्त या गावाची माहिती.`))}
+ else if(el.dataset.c==='date'){S.date=el.value;render(false)}
+ else if(el.dataset.c==='crop'){S.crop=el.value;render(false)}
+ else if(el.dataset.c==='grade'){S.grade=el.value;render(false)}
+ else if(el.dataset.s){sf[el.dataset.s]=el.value;if(el.dataset.s==='pr'||el.dataset.s==='day'||el.dataset.s==='unit')sellUpdate()}});
+document.addEventListener('input',e=>{const el=e.target;
+ if(el.dataset.s){sf[el.dataset.s]=el.value;sellUpdate()}
+ if(el.dataset.cost){S.costs[el.dataset.cost]=el.value;const qt=S.quotes.find(x=>x.id===el.dataset.q);const pos=el.selectionStart,k=el.dataset.cost;$('#cmpCard').innerHTML=cmpBlock(qt);const n=document.querySelector(`[data-cost="${k}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}save()}
+ if(el.id==='x_q'){const f=$('#saleF');f&&salePrev(f.dataset.v)}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+ if(f.id==='otpF'){const c=norm($('#otp').value);if(c!=='123456'){sg.err=L('That code did not match. You are still signed out.','कोड जुळला नाही. तुम्ही अजून साइन आउट आहात.');render(false);$('#otp').focus();return}if(!$('#terms').checked){sg.err=L('Please accept the terms to continue.','पुढे जाण्यासाठी अटी स्वीकारा.');render(false);return}
+  S.user=sg.u;S.role=USERS[sg.u].role;S.assist=null;S.cmp=null;if(USERS[sg.u].gps.length===1)S.gp=USERS[sg.u].gps[0];audit(`Signed in as ${S.role}`);sg={u:null,step:1,err:''};
+  const ret=S.ret&&allowed(S.ret)?S.ret:MAIN[S.role];S.ret=null;toast(L(`Signed in as ${un(S.user)}`,`${un(S.user)} म्हणून साइन इन`));location.hash=ret;render();return}
+ if(f.id==='sellF'){reviewSell();return}
+ if(f.id==='qF'){sendQuote($('#qSub').dataset.v);return}
+ if(f.id==='saleF'){confirmSale(f.dataset.v,$('#xSub'));return}
+ if(f.id==='rF'){const q=norm($('#r_q').value),tg=norm($('#r_t').value);if(!/^\d+(\.\d{1,4})?$/.test(q)||+q<=0){$('#rE').textContent=L('Quantity must be more than zero.','प्रमाण शून्यापेक्षा जास्त हवे.');return}if(tg&&!(/^\d+(\.\d{1,2})?$/.test(tg)&&+tg>0)){$('#rE').textContent=L('Target rate must be positive.','लक्ष्य दर धन हवा.');return}
+  const id='R'+String(S.nextR++).padStart(2,'0');S.reqs.push({id,gp:$('#r_g').value,pr:$('#r_p').value,day:TODAY,total:Math.round(+q*100),open:Math.round(+q*100),st:'open',own:S.user,exp:EOD,tgt:tg?+tg:null});audit(`Posted demand ${id}`);hide();render(false);return}
+ if(f.id==='grF'){const w=$('#g_w').value.trim();if(!w){$('#gE').textContent=L('A reason is required for every role change.','प्रत्येक भूमिका बदलासाठी कारण आवश्यक.');return}const g={u:$('#g_u').value,role:$('#g_r').value,gp:$('#g_g').value};S.grants.push(g);audit(`Granted ${g.role} in ${g.gp} to ${g.u}. Reason: ${w}`);render(false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#mod').hidden)hide()});
+$('#mod').addEventListener('click',e=>{if(e.target.id==='mod')hide()});
+addEventListener('hashchange',()=>{hide();render()});
+render();
+}
+</script>
+<script>
+/* 3D motion: card tilt, stage orbit and background parallax. Fine pointers only, off with reduced motion. */
+(()=>{
+ if(!matchMedia('(hover:hover) and (pointer:fine)').matches||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const bg=document.querySelector('.bgfx');let cur=null,stg=null,raf=0,ev=null;
+ const reset=el=>{el.classList.remove('t3d');el.style.transform=''};
+ const step=()=>{raf=0;if(!ev)return;
+  bg&&(bg.style.setProperty('--px',(ev.clientX/innerWidth-.5).toFixed(3)),bg.style.setProperty('--py',(ev.clientY/innerHeight-.5).toFixed(3)));
+  if(stg){const r=stg.getBoundingClientRect(),w=stg.querySelector('.world');const px=(ev.clientX-r.left)/r.width-.5,py=(ev.clientY-r.top)/r.height-.5;
+   w.style.setProperty('--ry',(-24+px*14).toFixed(1)+'deg');w.style.setProperty('--rx',(-16-py*6).toFixed(1)+'deg')}
+  if(!cur)return;const r=cur.getBoundingClientRect();
+  const px=(ev.clientX-r.left)/r.width,py=(ev.clientY-r.top)/r.height;
+  const busy=!!stg||cur.matches('form')||!!cur.querySelector('input,select,textarea');
+  const max=busy?0:Math.max(1.2,Math.min(7,2600/r.width));
+  cur.style.setProperty('--mx',(px*100).toFixed(1)+'%');cur.style.setProperty('--my',(py*100).toFixed(1)+'%');
+  cur.style.transform=`perspective(1100px) rotateX(${((.5-py)*max).toFixed(2)}deg) rotateY(${((px-.5)*max).toFixed(2)}deg) translateY(-4px)`};
+ document.addEventListener('pointermove',e=>{
+  const el=e.target.closest&&e.target.closest('main .card, main .offer');
+  if(el!==cur){if(cur)reset(cur);cur=el;if(cur)cur.classList.add('t3d')}
+  const sg=e.target.closest&&e.target.closest('.stage');
+  if(sg!==stg){if(stg){const w=stg.querySelector('.world');w&&(w.style.removeProperty('--ry'),w.style.removeProperty('--rx'))}stg=sg}
+  ev=e;if(!raf)raf=requestAnimationFrame(step)},{passive:true});
+ document.addEventListener('pointerleave',()=>{if(cur)reset(cur);cur=null;stg=null});
+ addEventListener('hashchange',()=>{cur=null;stg=null});
+})();
+</script>
+</body>
+</html>

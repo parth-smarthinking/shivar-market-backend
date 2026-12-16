@@ -1,0 +1,67 @@
+# Village markets: handoff
+
+Read this first when you continue this project in a new session or from another account. `README.md` has the business rules and full run instructions. Last updated 16 December 2026.
+
+## What this is
+
+A bilingual (Marathi first, English) village market portal for Maharashtra, built for a government demo against BRD A-09b. All ten BRD screens work on a real backend. It is a demo, not a production system.
+
+- `apps/web`: Next.js 16, port 3000. One page. React only hosts the frame; the screens are drawn by plain JavaScript.
+  - `src/market/portal.js`: every screen, all copy, all actions, and the "server data" section
+  - `src/market/api.js`: API client and error messages. `motion.js`: card tilt. `shell.ts`: page frame
+  - `src/app/globals.css`: the design's stylesheet, with later adjustments at the end of the file
+- `apps/api`: NestJS 12, Prisma 7, SQLite, port 4000. Swagger at `/api/docs`
+  - `src/modules/portal.controller.ts`: the two reads the web app uses (`/portal/prices`, `/portal/state`), scoped by role
+  - `src/common/catalogue.ts`: villages, markets, crops, base rates, farming notes, buyers
+  - `src/common/seed.ts`: generates lots, requests, quotes, sales and audit events. Same result on every reset
+
+## Run it
+
+```sh
+npm run setup   # first time only: installs, creates apps/api/.env from .env.example, migrates, seeds
+npm run dev     # web http://localhost:3000, API http://127.0.0.1:4000
+npm run smoke   # BRD checks against the running API. It RESETS the demo data and signs everyone out
+```
+
+Needs Node 22.12 or newer. `npm run db:reset`, or **Reset demo** in the app, restores the demo data.
+
+Logins, all with code 123456: F01 farmer, B01 and B02 buyers, O01 and O02 Gram Panchayat operators, A01 admin.
+
+## Design rules set by the owner
+
+1. `docs/design/original-design.html` is the approved UI and behaviour. Do not redesign, restyle or rewrite screens unless asked. An earlier rebuild that changed the look was rejected.
+2. Buttons: 12px radius, modern light glass (even tint, thin bright rim). No glossy gradients, dark outlines or pill shapes.
+3. Card buttons: one row of equal-width buttons at the bottom of the card, above a thin divider. Never stacked.
+4. Sign-in profiles: the hovered card zooms in. No spinning or tilting.
+5. The white glow that follows the cursor stays small and soft (150px).
+6. Forms: same label style, same 50px control height, aligned rows, themed file and time fields.
+7. Dropdowns keep their arrow on hover and focus.
+8. Dialogs must not let the page show through.
+9. Check every change in dark and light, Marathi and English, and at phone width.
+
+## Things that will catch you out
+
+- In CSS write `-webkit-backdrop-filter` before `backdrop-filter`. The build keeps only the last of the pair, and the wrong order silently removes all glass blur.
+- Visitors must never receive private records. The public balance card hides average asking and sale prices when there are too few records.
+- Buyers never receive the farmer behind a lot, or another buyer's quotes.
+- The demo clock is fixed at 15 Dec 2026, 10:00 IST, in both `portal.js` (`NOW`, `TODAY`) and `apps/api/.env` (`DEMO_NOW`).
+- BRD figures must hold after a reset: Pimpali red onion is 18 q supply and 42 q demand today. `npm run smoke` checks this.
+- Running the API against a copy of the database on another port avoids resetting data someone is using.
+
+## Still simulated
+
+- Login codes (always 123456, no SMS)
+- APMC prices (sample rates, some set near reported December 2026 levels, the rest estimated)
+- Photos (preview only, never uploaded)
+- Alerts to farmers and buyers (none are sent)
+- Offline mode (a switch, not real offline support)
+- People, buyers, quantities and registration counts are fictional
+
+## Next tasks
+
+Nothing here has been started.
+
+- Have someone local confirm these villages and their crops, which were not verified online: Baripada, Narayangaon, Narsobawadi, Shirpur Jain, Dhapewada, Dabhadi, Adyal, Mendha (Lekha), Khandale
+- BRD flows with no screen yet: farmer sign-up, buyer application form, farmer request to correct a sale, report filters and file download, revoking a role, editing the crop and market mapping, links that keep the chosen filters
+- Real services: SMS provider, APMC feed, photo storage and scanning, notifications
+- Launch: hosting, PostgreSQL, backups, stronger staff login, security, load and accessibility testing

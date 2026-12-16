@@ -3,10 +3,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Public } from '../common/auth.js';
 import { balance } from '../common/balance.js';
-import { NOW, TODAY, addDays, inr, notFound, parse, qStr, reqId, toIst } from '../common/core.js';
+import { CROPS, MARKETS, NOW, TODAY, addDays, inr, notFound, parse, qStr, reqId, toIst } from '../common/core.js';
 import { PrismaService } from '../common/prisma.service.js';
-
-const CROPS = ['ON', 'TO', 'MZ'];
 
 @ApiTags('public')
 @Public()
@@ -45,7 +43,7 @@ export class PublicController {
   async prices(@Query() q: Record<string, string>) {
     const { village, crop, grade, date, days } = parse(
       z.object({
-        village: z.string().default('PIM'), crop: z.enum(['ON', 'TO', 'MZ']).default('ON'),
+        village: z.string().default('PIM'), crop: z.enum(CROPS).default('ON'),
         grade: z.enum(['A', 'B']).default('A'), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default(TODAY()),
         days: z.coerce.number().refine((n) => [1, 7, 30].includes(n)).default(7),
       }),
@@ -55,6 +53,7 @@ export class PublicController {
     const product = await db.product.findFirst({ where: { crop, grade } });
     const links = await db.villageMarket.findMany({ where: { villageCode: village }, include: { market: { include: { feed: true } } } });
     if (!links.length) throw notFound();
+    links.sort((a, b) => MARKETS.indexOf(a.marketCode as 'BAR') - MARKETS.indexOf(b.marketCode as 'BAR'));
     const from = addDays(date, -(days - 1));
     const obs = product
       ? await db.priceObservation.findMany({
@@ -90,12 +89,12 @@ export class PublicController {
     const db = this.prisma.db;
     const today = TODAY();
     const obs = await db.priceObservation.findMany({
-      where: { current: true, status: 'ok', tradeDate: { gte: addDays(today, -7), lte: today }, productCode: { in: CROPS } },
+      where: { current: true, status: 'ok', tradeDate: { gte: addDays(today, -7), lte: today }, productCode: { in: [...CROPS] } },
       orderBy: { tradeDate: 'desc' },
     });
     const out: { crop: string; market: string; modal: string | null; change: number }[] = [];
     for (const c of CROPS)
-      for (const m of ['BAR', 'PUN']) {
+      for (const m of MARKETS) {
         const s = obs.filter((o) => o.productCode === c && o.marketCode === m);
         if (!s.length) continue;
         out.push({ crop: c, market: m, modal: inr(s[0].modalPaise), change: s[1] ? ((s[0].modalPaise! - s[1].modalPaise!) / 100) : 0 });

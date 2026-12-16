@@ -1,4 +1,5 @@
-import { redirect } from 'next/navigation';
-export default function Home() {
-  redirect('/markets');
+import { Portal } from '@/market/PortalHost';
+
+export default function Page() {
+  return <Portal />;
 }
