@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: 'Village markets demo',
   description: 'A bilingual Marathi and English village agriculture market portal. Demo build with simulated data.',
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 const themeInit = `try{const t=localStorage.getItem('shivar-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
 

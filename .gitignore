@@ -7,3 +7,8 @@ dist/
 apps/api/src/generated/
 .DS_Store
 *.tsbuildinfo
+*.apk
+*.aab
+*.keystore
+*.jks
+local.properties

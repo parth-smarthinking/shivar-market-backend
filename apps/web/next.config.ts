@@ -8,6 +8,8 @@ const SCREENS = ['markets', 'balance', 'sign-in', 'sell', 'my-lots', 'buy', 'off
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // phones on the same Wi-Fi open the dev server by this computer's network address
+  allowedDevOrigins: ['192.168.*.*', '10.*.*.*', '172.*.*.*', '*.local'],
   turbopack: { root: path.join(__dirname, '..', '..') },
   // The NestJS API sits behind the same origin so the session cookie stays HttpOnly and SameSite.
   async rewrites() {

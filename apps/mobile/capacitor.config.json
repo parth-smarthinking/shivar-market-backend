@@ -1,0 +1,7 @@
+{
+  "appId": "in.smarthinking.villagemarkets",
+  "appName": "Village Markets",
+  "webDir": "www",
+  "server": { "androidScheme": "http", "cleartext": true, "allowNavigation": ["*"] },
+  "android": { "backgroundColor": "#071310" }
+}

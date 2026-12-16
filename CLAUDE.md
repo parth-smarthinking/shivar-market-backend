@@ -36,6 +36,12 @@ Needs Node 22.12 or newer. `npm run db:reset`, or **Reset demo** in the app, res
 
 Logins, all with code 123456: F01 farmer, B01 and B02 buyers, O01 and O02 Gram Panchayat operators, A01 admin.
 
+## Android app (`apps/mobile`)
+
+Capacitor 9 shell, app id `in.smarthinking.villagemarkets`. It holds a small start page (`www/index.html`) that finds the server and then opens the live web app from it. The app has no data of its own, so the web app must be running and reachable: for a demo, `npm run dev` on the computer with the phone on the same Wi-Fi. The default address is in `www/servers.js`; the user can also type one, and Back from the first screen returns to that form. When the app is hosted online, put the https address first in `servers.js`, then set `cleartext` to false and limit `allowNavigation` to that host in `capacitor.config.json`.
+
+Build: `cd apps/mobile && npm install && npm run apk`. Needs JDK 21 and the Android SDK (platform 37). Output: `android/app/build/outputs/apk/debug/app-debug.apk`. Never commit APKs or keystores.
+
 ## Design rules set by the owner
 
 1. `docs/design/original-design.html` is the approved UI and behaviour. Do not redesign, restyle or rewrite screens unless asked. An earlier rebuild that changed the look was rejected.
@@ -80,6 +86,7 @@ Nothing here has been started.
 
 Newest first.
 
+- 16 Dec 2026: added the Capacitor Android project with app icon, splash and server address screen. The APK itself is not built yet: the Mac had no JDK or Android SDK.
 - 16 Dec 2026: full system test (API, all roles on screen, negative, monkey, server down). Fixed: server errors on invalid dates, expiry times, unknown feeds and audit cursors; no 500 q limit on buyer requests or lot edits; blank reason accepted for a role grant; occasional failed request after an idle pause. Added `scripts/api-test.mjs`.
 - 16 Dec 2026: added the standing rule above and this change log.
 - 16 Dec 2026: card buttons moved into one row at the bottom of each card. Disconnect feed became a small power button.

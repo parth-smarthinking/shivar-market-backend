@@ -505,3 +505,6 @@ input[type=checkbox]{accent-color:var(--pri)}
 .qi>.row{flex-wrap:nowrap}
 .lot>.small{margin-bottom:6px}
 .btn svg{flex:none;width:20px;height:20px}.hero .btn{flex:none;white-space:nowrap}
+/* Android app and notched phones: keep clear of the status and navigation bars */
+header.top{padding-top:env(safe-area-inset-top,0px)}
+@media(max-width:1023px){.bnav{bottom:calc(10px + env(safe-area-inset-bottom,0px))}}
