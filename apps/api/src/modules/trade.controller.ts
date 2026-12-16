@@ -4,16 +4,23 @@ import { z } from 'zod';
 import { Me, Roles, type Principal } from '../common/auth.js';
 import { balance } from '../common/balance.js';
 import {
-  ApiError, MARKETS, homeMarket, NOW, PRODUCTS, TODAY, audit, endOfDay, grossPaise, hasContact, inr, istTime, kgStr, nextCode, notFound,
+  ApiError, MARKETS, homeMarket, NOW, PRODUCTS, TODAY, audit, endOfDay, grossPaise, hasContact, inr, isDay, istTime, kgStr, nextCode, notFound,
   parse, plainKg, plainQ, plainRs, qStr, reqId, toCkg, toIst, toPaise,
 } from '../common/core.js';
 import { idempotent } from '../common/idempotency.js';
 import { PrismaService, type Tx } from '../common/prisma.service.js';
 import type { DemandRequest, Listing, Offer } from '../generated/prisma/client.js';
 
-const dayRe = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const expiry = (day: string, v?: string | null) =>
-  !v ? endOfDay(day) : /^\d{2}:\d{2}$/.test(v) ? istTime(day, v) : new Date(v);
+const dayRe = z.string().refine(isDay, 'INVALID_DATE');
+const LIMIT_CKG = 500 * 10000; // village limit for one lot or request
+const expiry = (day: string, v?: string | null) => {
+  const at = !v ? endOfDay(day) : /^\d{2}:\d{2}$/.test(v) ? istTime(day, v) : new Date(v);
+  if (Number.isNaN(at.getTime())) throw new ApiError(422, 'INVALID_EXPIRY', { field: 'expiresAt' });
+  return at;
+};
+const withinLimit = (ckg: number) => {
+  if (ckg > LIMIT_CKG) throw new ApiError(422, 'QUANTITY_ABOVE_LIMIT', { field: 'quantity', maxQ: '500' });
+};
 const offerState = (o: Offer) => (o.status === 'quoted' && o.expiresAt <= NOW() ? 'expired' : o.status);
 const ifMatch = (h: string | undefined, version: number) => {
   if (h !== undefined && h.replace(/"/g, '') !== String(version)) throw new ApiError(412, 'STALE_VERSION', { version });
@@ -75,7 +82,7 @@ export class TradeController {
     );
     const village = await this.granted(p, b.village);
     const totalCkg = toCkg(b.quantity, b.unit);
-    if (totalCkg > 500 * 10000) throw new ApiError(422, 'QUANTITY_ABOVE_LIMIT', { field: 'quantity', maxQ: '500' });
+    withinLimit(totalCkg);
     const askPaise = b.ask === null || b.ask === undefined || b.ask === '' ? null : toPaise(b.ask, 'ask');
     if (b.day < TODAY()) throw new ApiError(422, 'PAST_DAY', { field: 'day' });
     if (hasContact(b.notes)) throw new ApiError(422, 'CONTACT_IN_NOTES', { field: 'notes' });
@@ -161,6 +168,7 @@ export class TradeController {
         await audit(tx, p.code, 'listing.withdraw', code, l.villageCode, b.reason, `Withdrew ${code}: ${b.reason}`);
       } else {
         const total = toCkg(b.quantity, b.unit);
+        withinLimit(total);
         const sold = l.totalCkg - l.openCkg;
         if (total <= sold) throw new ApiError(409, 'BELOW_SOLD', { soldQ: qStr(sold) });
         next = await tx.listing.update({ where: { id: l.id }, data: { totalCkg: total, openCkg: total - sold, version: { increment: 1 } } });
@@ -182,6 +190,7 @@ export class TradeController {
     );
     const village = await this.granted(p, b.village);
     const totalCkg = toCkg(b.quantity, b.unit);
+    withinLimit(totalCkg);
     const targetPaise = b.target === null || b.target === undefined || b.target === '' ? null : toPaise(b.target, 'target');
     if (b.day < TODAY()) throw new ApiError(422, 'PAST_DAY', { field: 'day' });
     const exp = expiry(b.day, b.expiresAt);

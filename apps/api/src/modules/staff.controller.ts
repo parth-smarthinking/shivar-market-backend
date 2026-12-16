@@ -30,7 +30,7 @@ export class StaffController {
   @Roles('farmer', 'buyer')
   @ApiOperation({ summary: 'Raise a flag on a lot (buyer) or a sale correction (farmer), with a reason' })
   async raise(@Me() p: Principal, @Body() body: unknown) {
-    const b = parse(z.object({ kind: z.enum(['flag', 'correction']), target: z.string(), reason: z.string().min(3).max(200) }), body);
+    const b = parse(z.object({ kind: z.enum(['flag', 'correction']), target: z.string(), reason: z.string().trim().min(3).max(200) }), body);
     const db = this.prisma.db;
     return db.$transaction(async (tx) => {
       if (b.kind === 'correction') {
@@ -73,7 +73,7 @@ export class StaffController {
   @Roles('gp', 'admin')
   @ApiOperation({ summary: 'Approve or reject with a reason. Applies buyer approval, hiding/restoring a lot or a sale reversal.' })
   async decide(@Me() p: Principal, @Param('code') code: string, @Body() body: unknown) {
-    const b = parse(z.object({ decision: z.enum(['approve', 'reject']), reason: z.string().min(3).max(200), version: z.number().optional() }), body);
+    const b = parse(z.object({ decision: z.enum(['approve', 'reject']), reason: z.string().trim().min(3).max(200), version: z.number().optional() }), body);
     return this.prisma.db.$transaction(async (tx) => {
       const r = await tx.review.findUnique({ where: { code } });
       if (!r) throw notFound();
@@ -264,7 +264,7 @@ export class StaffController {
   @Post('admin/grants')
   @Roles('admin')
   async grant(@Me() p: Principal, @Body() body: unknown) {
-    const b = parse(z.object({ user: z.string(), role: z.enum(['farmer', 'buyer', 'gp', 'admin']), village: z.enum([...VILLAGES, '*']), reason: z.string().min(1).max(200) }), body);
+    const b = parse(z.object({ user: z.string(), role: z.enum(['farmer', 'buyer', 'gp', 'admin']), village: z.enum([...VILLAGES, '*']), reason: z.string().trim().min(1).max(200) }), body);
     return this.prisma.db.$transaction(async (tx) => {
       const u = await tx.user.findUnique({ where: { code: b.user.toUpperCase() } });
       if (!u) throw notFound();
@@ -281,7 +281,7 @@ export class StaffController {
   @Patch('admin/grants/:id')
   @Roles('admin')
   async revoke(@Me() p: Principal, @Param('id') id: string, @Body() body: unknown) {
-    const b = parse(z.object({ state: z.enum(['active', 'revoked']), reason: z.string().min(3).max(200) }), body);
+    const b = parse(z.object({ state: z.enum(['active', 'revoked']), reason: z.string().trim().min(3).max(200) }), body);
     return this.prisma.db.$transaction(async (tx) => {
       const m = await tx.membership.findUnique({ where: { id }, include: { user: true } });
       if (!m) throw notFound();
@@ -317,6 +317,7 @@ export class StaffController {
   @ApiOperation({ summary: 'Simulate a delayed or restored feed. A successful fetch never changes the trade date.' })
   async setFeed(@Me() p: Principal, @Param('market') market: string, @Body() body: unknown) {
     const b = parse(z.object({ status: z.enum(['fresh', 'delayed', 'unavailable']) }), body);
+    if (!(await this.prisma.db.feed.findUnique({ where: { marketCode: market } }))) throw notFound();
     const f = await this.prisma.db.feed.update({ where: { marketCode: market }, data: { status: b.status, checkedAt: b.status === 'fresh' ? NOW() : undefined, version: { increment: 1 } } });
     await audit(this.prisma.db, p.code, 'feed.status', market, null, b.status,
       `${market === 'PUN' ? 'Pune' : market} feed ${b.status === 'fresh' ? 'reconnected' : 'disconnected: missed 09:30–10:00 window, steward alerted'}`);
@@ -398,6 +399,7 @@ export class StaffController {
   @Get('audit')
   @Roles('admin')
   async audit(@Query('limit') limit = '50', @Query('cursor') cursor?: string) {
+    if (cursor !== undefined && !/^\d{1,9}$/.test(cursor)) throw new ApiError(422, 'INVALID_CURSOR', { field: 'cursor' });
     const take = Math.min(100, Math.max(1, Number(limit) || 50));
     const rows = await this.prisma.db.auditEvent.findMany({ take: take + 1, ...(cursor ? { cursor: { seq: Number(cursor) }, skip: 1 } : {}), orderBy: { seq: 'desc' } });
     return { data: rows.slice(0, take).map((a) => ({ ...a, at: toIst(a.at) })), meta: { nextCursor: rows.length > take ? String(rows[take - 1].seq) : null } };

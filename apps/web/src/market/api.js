@@ -14,7 +14,18 @@ export const setCsrf = (t) => { csrf = t || ''; };
 /** One key per form the person opens, so a double tap or a retry can never create a second record. */
 export const newKey = () => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-export async function api(path, { method = 'GET', body, key, ver } = {}) {
+/** Reads, and writes that carry an idempotency key, are safe to send again once if the connection drops. */
+export async function api(path, o = {}) {
+  try {
+    return await call(path, o);
+  } catch (e) {
+    if (e.code !== 'NETWORK' || ((o.method ?? 'GET') !== 'GET' && !o.key)) throw e;
+    await new Promise((r) => setTimeout(r, 250));
+    return call(path, o);
+  }
+}
+
+async function call(path, { method = 'GET', body, key, ver } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && csrf) headers['x-csrf-token'] = csrf;
@@ -39,8 +50,9 @@ export const ERR = {
   CSRF: ['Please sign in again.', 'कृपया पुन्हा साइन इन करा.'],
   CHALLENGE_EXPIRED: ['The code expired. Cancel and choose the identity again.', 'कोडची मुदत संपली. रद्द करून ओळख पुन्हा निवडा.'],
   INSUFFICIENT_QUANTITY: ['Not enough quantity is open.', 'पुरेसे प्रमाण उपलब्ध नाही.'],
-  QUANTITY_ABOVE_LIMIT: ['The village limit is 500 q per listing.', 'गावाची मर्यादा प्रति नोंद ५०० क्विंटल.'],
+  QUANTITY_ABOVE_LIMIT: ['The village limit is 500 q for one entry.', 'गावाची मर्यादा एका नोंदीसाठी ५०० क्विंटल.'],
   CONTACT_IN_NOTES: ['Remove phone numbers or emails from public notes.', 'सार्वजनिक टीपेतून फोन नंबर किंवा ईमेल काढा.'],
+  INVALID_EXPIRY: ['Enter a valid expiry time.', 'योग्य मुदत वेळ भरा.'],
   EXPIRY_IN_PAST: ['Expiry must be later than now.', 'मुदत आत्तानंतरची हवी.'],
   EXPIRY_AFTER_RECORDS: ['Expiry must be after now and no later than the lot or request.', 'मुदत आत्तानंतर आणि लॉट/मागणीपेक्षा आधी हवी.'],
   OFFER_NOT_OPEN: ['This quote is closed.', 'हा दर बंद आहे.'],

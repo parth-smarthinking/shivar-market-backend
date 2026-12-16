@@ -13,7 +13,8 @@
     "dev": "concurrently -k -n api,web -c green,yellow \"npm --prefix apps/api run start:dev\" \"npm --prefix apps/web run dev\"",
     "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
     "start": "concurrently -k -n api,web -c green,yellow \"npm --prefix apps/api run start:prod\" \"npm --prefix apps/web run start\"",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test:api": "node scripts/api-test.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

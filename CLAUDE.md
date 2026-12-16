@@ -28,6 +28,7 @@ A bilingual (Marathi first, English) village market portal for Maharashtra, buil
 ```sh
 npm run setup   # first time only: installs, creates apps/api/.env from .env.example, migrates, seeds
 npm run dev     # web http://localhost:3000, API http://127.0.0.1:4000
+npm run test:api # permissions, bad input, ownership and race checks. Also RESETS the demo data
 npm run smoke   # BRD checks against the running API. It RESETS the demo data and signs everyone out
 ```
 
@@ -55,6 +56,7 @@ Logins, all with code 123456: F01 farmer, B01 and B02 buyers, O01 and O02 Gram P
 - The demo clock is fixed at 15 Dec 2026, 10:00 IST, in both `portal.js` (`NOW`, `TODAY`) and `apps/api/.env` (`DEMO_NOW`).
 - BRD figures must hold after a reset: Pimpali red onion is 18 q supply and 42 q demand today. `npm run smoke` checks this.
 - Running the API against a copy of the database on another port avoids resetting data someone is using.
+- The API keeps idle connections open for 75 s (`apps/api/src/main.ts`). Node's 5 s default caused occasional failed requests through the web proxy.
 
 ## Still simulated
 
@@ -78,6 +80,7 @@ Nothing here has been started.
 
 Newest first.
 
+- 16 Dec 2026: full system test (API, all roles on screen, negative, monkey, server down). Fixed: server errors on invalid dates, expiry times, unknown feeds and audit cursors; no 500 q limit on buyer requests or lot edits; blank reason accepted for a role grant; occasional failed request after an idle pause. Added `scripts/api-test.mjs`.
 - 16 Dec 2026: added the standing rule above and this change log.
 - 16 Dec 2026: card buttons moved into one row at the bottom of each card. Disconnect feed became a small power button.
 - 16 Dec 2026: buttons restyled as modern light glass with a 12px radius. Glass blur restored across the app.

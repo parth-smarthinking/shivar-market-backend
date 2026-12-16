@@ -14,6 +14,8 @@ export const addDays = (day: string, n: number) => {
   return x.toISOString().slice(0, 10);
 };
 export const istTime = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+05:30`);
+/** A real calendar date written YYYY-MM-DD (31 February is refused) */
+export const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T12:00:00Z')) && new Date(s + 'T12:00:00Z').toISOString().slice(0, 10) === s;
 export const endOfDay = (day: string) => istTime(day, '23:59');
 export const toIst = (d: Date | null | undefined) =>
   d ? new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 16).replace('Z', '') + '+05:30' : null;

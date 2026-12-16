@@ -46,6 +46,11 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, doc, { jsonDocumentUrl: 'api/v1/openapi.json' });
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '127.0.0.1');
+  // Keep idle connections open longer than the web proxy does. Node's 5 s default lets the proxy reuse a
+  // connection the API has just closed, which shows up as an occasional failed request.
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = 75_000;
+  server.headersTimeout = 80_000;
   new Logger('Shivar').log(`API on http://127.0.0.1:${port}/api/v1 · docs at /api/docs`);
 }
 await bootstrap();
