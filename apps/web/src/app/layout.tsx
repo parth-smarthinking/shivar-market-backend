@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from 'next';
+import { Noto_Sans, Noto_Sans_Devanagari } from 'next/font/google';
 import './globals.css';
+
+// Downloaded at build time and served with the app, so text looks right without internet
+const latin = Noto_Sans({ subsets: ['latin', 'latin-ext'], weight: ['400', '600', '700'], variable: '--f-latin', display: 'swap' });
+const deva = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '600', '700'], variable: '--f-deva', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Village markets demo',
@@ -11,11 +16,8 @@ const themeInit = `try{const t=localStorage.getItem('shivar-theme');if(t==='ligh
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="mr" suppressHydrationWarning>
+    <html lang="mr" className={`${latin.variable} ${deva.variable}`} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" />
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
       <body>{children}</body>

@@ -38,9 +38,13 @@ Logins, all with code 123456: F01 farmer, B01 and B02 buyers, O01 and O02 Gram P
 
 ## Android app (`apps/mobile`)
 
-Capacitor 9 shell, app id `in.smarthinking.villagemarkets`. It holds a small start page (`www/index.html`) that finds the server and then opens the live web app from it. The app has no data of its own, so the web app must be running and reachable: for a demo, `npm run dev` on the computer with the phone on the same Wi-Fi. The default address is in `www/servers.js`; the user can also type one, and Back from the first screen returns to that form. When the app is hosted online, put the https address first in `servers.js`, then set `cleartext` to false and limit `allowNavigation` to that host in `capacitor.config.json`.
+A standalone Capacitor 9 app, id `in.smarthinking.villagemarkets`. The owner wants an APK file he can share that works with no computer, Wi-Fi or server, so it carries the same screens plus the demo data.
 
-Build: `cd apps/mobile && npm install && npm run apk`. Needs JDK 21 and the Android SDK (platform 37). Output: `android/app/build/outputs/apk/debug/app-debug.apk`. Never commit APKs or keystores.
+- `apps/web/src/market/local.js` answers the same routes as the API with the same rules, and keeps the data on the phone. **When a rule changes in `apps/api`, change it there too.** It is used only when the web app is built with `NEXT_PUBLIC_STANDALONE=1`.
+- `apps/mobile/scripts/snapshot.mjs` seeds a temporary database and exports it as the app's starting data, so web and app always start the same.
+- Each phone has its own copy. Phones do not share lots or quotes; that needs the hosted backend.
+
+Build: `cd apps/mobile && npm install && npm run apk`. Needs JDK 21 and the Android SDK (platform 37). Output: `android/app/build/outputs/apk/debug/app-debug.apk`. Never commit APKs or keystores. `npm run web` builds only the screens, into `www/`.
 
 ## Design rules set by the owner
 
@@ -86,6 +90,7 @@ Nothing here has been started.
 
 Newest first.
 
+- 16 Dec 2026: the Android app became standalone: demo data and rules run on the phone. Fonts are now bundled instead of loaded from Google. APK still not built, waiting for approval to install the Android tools.
 - 16 Dec 2026: added the Capacitor Android project with app icon, splash and server address screen. The APK itself is not built yet: the Mac had no JDK or Android SDK.
 - 16 Dec 2026: full system test (API, all roles on screen, negative, monkey, server down). Fixed: server errors on invalid dates, expiry times, unknown feeds and audit cursors; no 500 q limit on buyer requests or lot edits; blank reason accepted for a role grant; occasional failed request after an idle pause. Added `scripts/api-test.mjs`.
 - 16 Dec 2026: added the standing rule above and this change log.

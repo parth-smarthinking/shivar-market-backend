@@ -508,3 +508,4 @@ input[type=checkbox]{accent-color:var(--pri)}
 /* Android app and notched phones: keep clear of the status and navigation bars */
 header.top{padding-top:env(safe-area-inset-top,0px)}
 @media(max-width:1023px){.bnav{bottom:calc(10px + env(safe-area-inset-bottom,0px))}}
+:root{--font:var(--f-latin),var(--f-deva),'Noto Sans','Noto Sans Devanagari',system-ui,sans-serif}

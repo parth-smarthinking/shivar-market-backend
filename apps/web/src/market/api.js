@@ -14,8 +14,12 @@ export const setCsrf = (t) => { csrf = t || ''; };
 /** One key per form the person opens, so a double tap or a retry can never create a second record. */
 export const newKey = () => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
 
+/* The standalone app (Android) carries its own data and rules; the web app talks to the server. */
+const STANDALONE = process.env.NEXT_PUBLIC_STANDALONE === '1';
+
 /** Reads, and writes that carry an idempotency key, are safe to send again once if the connection drops. */
 export async function api(path, o = {}) {
+  if (STANDALONE) return (await import('./local')).localApi(path, o);
   try {
     return await call(path, o);
   } catch (e) {

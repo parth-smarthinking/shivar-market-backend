@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "cap sync android",
-    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+    "web": "node scripts/snapshot.mjs && cd ../web && NEXT_PUBLIC_STANDALONE=1 npx next build && rm -rf ../mobile/www && cp -R .next-standalone ../mobile/www && rm -f public/demo.json",
+    "sync": "npm run web && cap sync android",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

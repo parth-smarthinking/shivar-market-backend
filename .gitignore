@@ -12,3 +12,7 @@ apps/api/src/generated/
 *.keystore
 *.jks
 local.properties
+.next-standalone/
+apps/web/public/demo.json
+apps/mobile/www/
+apps/mobile/android/app/src/main/assets/public/
