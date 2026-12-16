@@ -2,6 +2,14 @@
 
 Read this first when you continue this project in a new session or from another account. `README.md` has the business rules and full run instructions. Last updated 16 December 2026.
 
+## Standing rule: keep this file and GitHub up to date
+
+The owner asked for this on 16 December 2026. After every change to the project:
+
+1. Add a line to the change log at the end of this file, and correct any section the change makes out of date.
+2. Commit, then push to the `village-markets-platform` branch. Do not push to `main`.
+3. Never commit `.env`, keys or database files. The repository is public.
+
 ## What this is
 
 A bilingual (Marathi first, English) village market portal for Maharashtra, built for a government demo against BRD A-09b. All ten BRD screens work on a real backend. It is a demo, not a production system.
@@ -65,3 +73,15 @@ Nothing here has been started.
 - BRD flows with no screen yet: farmer sign-up, buyer application form, farmer request to correct a sale, report filters and file download, revoking a role, editing the crop and market mapping, links that keep the chosen filters
 - Real services: SMS provider, APMC feed, photo storage and scanning, notifications
 - Launch: hosting, PostgreSQL, backups, stronger staff login, security, load and accessibility testing
+
+## Change log
+
+Newest first.
+
+- 16 Dec 2026: added the standing rule above and this change log.
+- 16 Dec 2026: card buttons moved into one row at the bottom of each card. Disconnect feed became a small power button.
+- 16 Dec 2026: buttons restyled as modern light glass with a 12px radius. Glass blur restored across the app.
+- 16 Dec 2026: forms aligned, cursor glow reduced, profile cards zoom on hover, dropdown arrows fixed.
+- 16 Dec 2026: Village balance card shows lots, requests, sales, a 7-day chart, price check and other crops.
+- 16 Dec 2026: demo data expanded to 30 villages, 27 markets and 23 crops.
+- 16 Dec 2026: approved design restored on the real backend.
